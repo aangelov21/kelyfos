@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window. The three window-mutating permissions are for the Windows title bar the app draws itself, since there is no native one there; core:window:default already covers is-maximized and the drag region's double-click-to-zoom.",
+  "description": "Capability for the main window. The three window-mutating permissions are for the Windows title bar the app draws itself, since there is no native one there; core:window:default already covers is-maximized and the drag region's double-click-to-zoom. The text-file permissions carry no path scope of their own: the only files the webview reads or writes are ones the user picked in a dialog, and the dialog plugin adds exactly that path to the fs scope. A path scope of ** let any script in the webview read ~/.ssh or write a shell rc file.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -12,14 +12,8 @@
     "opener:default",
     "dialog:default",
     "fs:default",
-    {
-      "identifier": "fs:allow-read-text-file",
-      "allow": [{ "path": "**" }]
-    },
-    {
-      "identifier": "fs:allow-write-text-file",
-      "allow": [{ "path": "**" }]
-    },
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file",
     "updater:default",
     "process:allow-restart"
   ]
