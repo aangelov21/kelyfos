@@ -5,6 +5,7 @@ import "./styles/global.css";
 
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TitleBar } from "./components/layout/TitleBar";
+import { HomeView } from "./components/layout/HomeView";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
@@ -170,12 +171,7 @@ function App() {
         <div className="main">
           <div className="workspace-area">
             {openIds.length === 0 && (
-              // A host opens without a workspace (one is made for it), so the
-              // empty screen points at hosts first.
-              <div className="empty-state">
-                <h2>Nothing open</h2>
-                <span>Click a host in the sidebar to connect, or open a workspace.</span>
-              </div>
+              <HomeView onOpenQuickSearch={() => setQuickSearchOpen(true)} />
             )}
             {openIds.map((id) => {
               const w = workspaces.find((x) => x.id === id);

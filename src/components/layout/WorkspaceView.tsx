@@ -33,10 +33,14 @@ import { TerminalPane } from "./TerminalPane";
 import { TabTitle } from "./TabTitle";
 import { TerminalCountIcon } from "./TerminalCountIcon";
 import { ContextMenu, MenuItem } from "../common/ContextMenu";
+import { QUICK_SEARCH_HINT } from "../common/QuickSearch";
 import { TerminalDialog } from "../dialogs/TerminalDialog";
 
 /** Keeps a pane from being dragged shut against the edge of the workspace. */
 const MIN_PANE_SIZE = 20;
+
+/** Hosts listed under the tabstrip's ＋ before it points at the palette. */
+const NEW_TAB_MENU_HOSTS = 12;
 
 const GLOBAL_ATTRS = {
   tabEnableRename: false,
@@ -222,6 +226,37 @@ export function WorkspaceView({ workspace, visible }: Props) {
       sortOrder: 0,
       shell: "",
     });
+  };
+
+  /**
+   * What the tabstrip's ＋ offers: a local shell first, as it always opened,
+   * then the hosts, so a new session on a server is one click from where the
+   * tab will appear rather than a trip to the sidebar. The list is capped so
+   * the menu stays on screen; the palette has the rest.
+   */
+  const newTabMenu = (fromTerminalId: string | undefined, tabsetId: string): MenuItem[] => {
+    const hosts = [...useConnectionsStore.getState().connections].sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    const items: MenuItem[] = [
+      { label: "Local terminal", onClick: () => openLocalTerminal(fromTerminalId, tabsetId) },
+    ];
+    if (hosts.length) items.push({ separator: true, label: "" });
+    for (const c of hosts.slice(0, NEW_TAB_MENU_HOSTS)) {
+      items.push({
+        label: c.name,
+        // Always a new session: the ＋ is a request for another tab, unlike a
+        // click on the host itself, which goes to the one already open.
+        onClick: () => {
+          pendingTabsetRef.current = tabsetId;
+          createTerminalForConnection(c, crypto.randomUUID());
+        },
+      });
+    }
+    if (hosts.length > NEW_TAB_MENU_HOSTS) {
+      items.push({ label: `All hosts: ${QUICK_SEARCH_HINT}`, muted: true });
+    }
+    return items;
   };
 
   /**
@@ -510,8 +545,15 @@ export function WorkspaceView({ workspace, visible }: Props) {
               <button
                 key="add"
                 className="tabset-btn"
-                title="New terminal"
-                onClick={() => openLocalTerminal(selected?.getId(), node.getId())}
+                title="New tab"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({
+                    x: r.left,
+                    y: r.bottom + 4,
+                    items: newTabMenu(selected?.getId(), node.getId()),
+                  });
+                }}
               >
                 ＋
               </button>
