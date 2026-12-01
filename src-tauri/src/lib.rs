@@ -121,6 +121,7 @@ pub fn run() {
             pty::pty_resume,
             pty::pty_cwd,
             pty::shells_list,
+            pty::shell_default,
             fonts::fonts_list,
             backup::backup_create,
             agent::claude_health,

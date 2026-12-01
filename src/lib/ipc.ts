@@ -105,6 +105,8 @@ export const ipc = {
   ptyCwd: (terminalId: string) =>
     invoke<string | null>("pty_cwd", { terminalId }),
   shellsList: () => invoke<string[]>("shells_list"),
+  /** The shell a terminal runs when none is set (COMSPEC or $SHELL). */
+  shellDefault: () => invoke<string>("shell_default"),
   fontsList: () =>
     invoke<{ monospace: string[]; all: string[] }>("fonts_list"),
 
