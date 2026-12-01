@@ -20,6 +20,23 @@ export interface Connection {
   updatedAt: string;
 }
 
+/** One concrete `Host` from ~/.ssh/config (see modules/ssh_config). */
+export interface SshConfigHost {
+  /** The Host alias, which an import saves as the address. */
+  alias: string;
+  hostName: string | null;
+  user: string | null;
+  port: number | null;
+}
+
+export interface SshConfigScan {
+  path: string;
+  found: boolean;
+  hosts: SshConfigHost[];
+  /** The account ssh logs in as when a host sets no User. */
+  localUser: string | null;
+}
+
 export interface Workspace {
   id: string;
   name: string;

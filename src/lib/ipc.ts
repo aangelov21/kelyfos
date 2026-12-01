@@ -8,6 +8,7 @@ import type {
   ImportResult,
   Preset,
   SessionStats,
+  SshConfigScan,
   TerminalDef,
   Variable,
   VariableScope,
@@ -20,6 +21,8 @@ export const ipc = {
   connectionsSave: (connection: Connection) =>
     invoke<Connection>("connections_save", { connection }),
   connectionsDelete: (id: string) => invoke<void>("connections_delete", { id }),
+  /** Hosts in ~/.ssh/config, read-only. A missing file is `found: false`. */
+  sshConfigHosts: () => invoke<SshConfigScan>("ssh_config_hosts"),
 
   // Workspaces
   workspacesList: () => invoke<Workspace[]>("workspaces_list"),
