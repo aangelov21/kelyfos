@@ -1186,6 +1186,82 @@ button.btn:disabled:hover {
   gap: 8px;
 }
 
+/* Side panel (Modal `side`): docked right at full height. The scrim is lighter
+   than a dialog's because the list behind it is meant to stay readable. */
+.modal-backdrop.side {
+  justify-content: flex-end;
+  align-items: stretch;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.modal.side {
+  height: 100%;
+  max-height: none;
+  max-width: 100vw;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  animation: side-panel-in 140ms ease-out;
+}
+
+/* The body takes the height the footer does not, so the buttons stay at the
+   bottom edge however short the form is. */
+.modal.side .modal-body {
+  flex: 1;
+}
+
+@keyframes side-panel-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal.side {
+    animation: none;
+  }
+}
+
+/* Username takes the width; a port never needs more than five digits. */
+.form-grid.host-form-grid {
+  grid-template-columns: minmax(0, 1fr) 96px;
+}
+
+/* A section heading that opens and closes what follows it. Collapsed, it
+   carries a summary of what it holds, so nothing set inside is out of sight. */
+.form-disclosure {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.form-disclosure:hover {
+  color: var(--accent);
+}
+
+.form-disclosure .hint {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the body, not the footer: a side panel's footer has no room left beside
+   three buttons, and the message belongs next to the fields anyway. */
+.form-error {
+  color: var(--status-error);
+  font-size: 12.5px;
+}
+
 .form-row {
   display: flex;
   flex-direction: column;
