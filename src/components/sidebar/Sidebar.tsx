@@ -106,6 +106,14 @@ function ChevronIcon({ dir }: { dir: "left" | "right" }) {
 const byName = <T extends { name: string }>(a: T, b: T) =>
   a.name.localeCompare(b.name);
 
+/** How a host's dot reads in its tooltip, by the status it shows. */
+const HOST_STATE: Record<string, string> = {
+  connected: "Connected",
+  connecting: "Connecting",
+  error: "Could not connect, or dropped,",
+  disconnected: "Ended",
+};
+
 interface Menu {
   x: number;
   y: number;
@@ -199,17 +207,30 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
       .sort(byName);
   }, [connections, wsSearch]);
 
-  // Tabs per host that are on screen. Only open workspaces count: a terminal
-  // saved in a closed one has no session behind it.
-  const openCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
+  // Tabs per host that are on screen, and the state of the best of them. Only
+  // open workspaces count: a terminal saved in a closed one has no session
+  // behind it. Since the session is ssh itself, its status is the
+  // connection's: connected, still connecting, or ended (an ssh failure is
+  // "error"). One working tab is what matters, so a live one outranks a
+  // failed one, and a failed one outranks a clean end.
+  const openHosts = useMemo(() => {
+    const rank: Record<string, number> = { connected: 4, busy: 4, connecting: 3, error: 2 };
+    const hosts: Record<string, { count: number; status: string }> = {};
     for (const id of openIds) {
       for (const t of byWorkspace[id] ?? []) {
-        if (t.connectionId) counts[t.connectionId] = (counts[t.connectionId] ?? 0) + 1;
+        if (!t.connectionId) continue;
+        const raw = statuses[t.id]?.status ?? "connecting";
+        const status = raw === "busy" ? "connected" : raw;
+        const prev = hosts[t.connectionId];
+        hosts[t.connectionId] = {
+          count: (prev?.count ?? 0) + 1,
+          status:
+            prev && (rank[prev.status] ?? 1) >= (rank[status] ?? 1) ? prev.status : status,
+        };
       }
     }
-    return counts;
-  }, [openIds, byWorkspace]);
+    return hosts;
+  }, [openIds, byWorkspace, statuses]);
 
   const filteredPresets = useMemo(() => {
     const q = wsSearch.toLowerCase();
@@ -492,7 +513,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
               </div>
             )}
             {!isCollapsed(folder) && list.map((c) => {
-              const open = openCounts[c.id] ?? 0;
+              const open = openHosts[c.id];
               return (
                 <div
                   key={c.id}
@@ -524,7 +545,9 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
                     c.name,
                     hostAddress(c),
                     c.tags.length ? c.tags.join(", ") : "",
-                    open ? `Open in ${open} tab${open > 1 ? "s" : ""}` : "",
+                    open
+                      ? `${HOST_STATE[open.status] ?? "Open"} in ${open.count} tab${open.count > 1 ? "s" : ""}`
+                      : "",
                   ]
                     .filter(Boolean)
                     .join("\n")}
@@ -547,7 +570,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
                     <span className="item-name">{c.name}</span>
                     <span className="host-address">{hostAddress(c)}</span>
                   </span>
-                  {open > 0 && <span className="host-open" />}
+                  {open && <span className={`status-dot ${open.status}`} />}
                 </div>
               );
             })}
