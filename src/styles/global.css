@@ -310,6 +310,17 @@ body {
   color: var(--accent);
 }
 
+/* More than one action on a heading stays grouped at the right. */
+.sidebar-section-title .section-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-section-title .section-actions svg {
+  display: block;
+}
+
 /* Rows are pills inset from the panel edge. */
 .sidebar-item {
   display: flex;
@@ -990,6 +1001,57 @@ body {
 
 .home-host .item-name {
   font-weight: 600;
+}
+
+/* ---------- ssh config import ---------- */
+
+/* Scrolls on its own so a long config keeps the folder field and the button
+   in view. */
+.import-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.import-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.import-row:last-child {
+  border-bottom: none;
+}
+
+.import-row.disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.import-row input {
+  margin-top: 3px;
+}
+
+.import-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.import-row-name {
+  font-weight: 600;
+}
+
+.import-error {
+  color: var(--status-error);
+  font-size: 12px;
 }
 
 /* First run: two large choices instead of an empty grid. */

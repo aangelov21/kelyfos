@@ -24,6 +24,7 @@ import { ScrollArea } from "../common/ScrollArea";
 import { TagChip } from "../common/TagChip";
 import { ConnectionDialog } from "../dialogs/ConnectionDialog";
 import { PresetDialog } from "../dialogs/PresetDialog";
+import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
 import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
 
 /** Section heading glyphs; the terminal one matches the tabstrip overflow icon. */
@@ -65,6 +66,15 @@ function SearchIcon() {
     >
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+/** A tray with an arrow into it: bring hosts in from the ssh config. */
+function ImportIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" />
     </svg>
   );
 }
@@ -159,6 +169,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [editConnection, setEditConnection] = useState<Connection | null>(null);
   const [creatingConnection, setCreatingConnection] = useState(false);
+  const [importingConfig, setImportingConfig] = useState(false);
   const [editPreset, setEditPreset] = useState<Preset | null>(null);
   const [creatingPreset, setCreatingPreset] = useState(false);
 
@@ -348,6 +359,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
           }}
         />
       )}
+      {importingConfig && <SshConfigImportDialog onClose={() => setImportingConfig(false)} />}
       {(creatingConnection || editConnection) && (
         <ConnectionDialog
           connection={editConnection}
@@ -457,7 +469,12 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
             <ConnectionsIcon />
             Hosts
           </span>
-          <button title="New host" onClick={() => setCreatingConnection(true)}>＋</button>
+          <span className="section-actions">
+            <button title="Import from ~/.ssh/config" onClick={() => setImportingConfig(true)}>
+              <ImportIcon />
+            </button>
+            <button title="New host" onClick={() => setCreatingConnection(true)}>＋</button>
+          </span>
         </div>
         {connectionFolders.map(([folder, list]) => (
           <div key={folder || "_root"}>
