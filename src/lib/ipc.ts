@@ -67,8 +67,8 @@ export const ipc = {
   stateSet: (key: string, value: unknown) =>
     invoke<void>("state_set", { key, value }),
 
-  // Local PTY — the primary session backend. A saved connection does not get
-  // its own transport; an `ssh …` line is typed into the shell instead.
+  // Local PTY — the primary session backend. A saved connection runs the
+  // OpenSSH `ssh` client as the PTY's process; there is no in-process SSH.
   ptyOpen: (
     terminalId: string,
     connectionId: string | null,

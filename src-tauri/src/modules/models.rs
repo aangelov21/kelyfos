@@ -62,13 +62,17 @@ impl Connection {
     }
 }
 
-/// Refuse a username, host or key path that would change the meaning of the
-/// `ssh …` line `build_ssh_command` types into the user's shell. These fields
-/// come from the connection dialog, but also from workspace and settings
+/// Refuse a username, host or key path that is not plainly one. These fields
+/// become the arguments `ssh` is started with, and they come from the connection dialog, but also from workspace and settings
 /// imports — files someone else may have written — so a host of
 /// `example.com; curl … | sh` is an attack, not a typo.
 ///
-/// An allowlist rather than quoting, because no one quoting is read the same
+/// The allowlist dates from when these values were typed into a shell as one
+/// `ssh …` line, which is why it is strict about shell syntax. Since `ssh` is
+/// started with them as argv nothing re-parses them any more, so it is now a
+/// second line of defence rather than the only one; loosening it (brackets in
+/// key paths, IPv6 zone ids) is a separate decision. The reasoning it was
+/// built on, kept for that decision: an allowlist rather than quoting, because no one quoting is read the same
 /// way by every shell the line can land in: cmd.exe (the Windows default) has no
 /// single quotes and expands `%VAR%` inside double ones, PowerShell expands `$`
 /// and backticks inside double quotes, and POSIX shells want single quotes. The
@@ -77,12 +81,13 @@ impl Connection {
 /// into it. Keeping every shell-special character out of these fields makes the
 /// line safe in all of them at once.
 ///
-/// A leading `-` is refused on its own terms: no quoting stops ssh from reading
-/// `-oProxyCommand=…` in the destination slot as an option, and the destination
-/// starts with the username.
+/// A leading `-` is refused on its own terms, and argv does not change that:
+/// ssh reads `-oProxyCommand=…` in the destination slot as an option, and the
+/// destination starts with the username.
 ///
-/// Values are checked exactly as stored, not trimmed: a newline at the end of a
-/// username would press Enter halfway through the typed line. Callers that
+/// Values are checked exactly as stored, not trimmed: a control character has
+/// no business in any of them, and when the line was typed a newline would
+/// have pressed Enter halfway through it. Callers that
 /// accept user input trim first (see `storage::connections_save`).
 pub fn check_ssh_target(username: &str, host: &str, key_path: Option<&str>) -> Result<(), String> {
     if username.is_empty() {
@@ -161,14 +166,14 @@ fn is_host_char(c: char) -> bool {
 fn is_username_char(c: char) -> bool {
     // `@` for `user@corp.example@host` (ssh splits at the last one) and `\`
     // for `DOMAIN\user`, both common against Windows servers. The backslash is
-    // the one character here a POSIX shell cares about, so `build_ssh_command`
-    // quotes the destination there.
+    // the one character here a POSIX shell cares about, which mattered while
+    // the destination was typed into one; as argv it passes through as is.
     c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | '@' | '\\')
 }
 
 fn is_key_path_char(c: char) -> bool {
-    // Spaces are allowed because `quote_key_path` quotes them; nothing else
-    // that needs quoting is.
+    // Spaces have always been allowed (the typed line quoted them); as argv a
+    // path with spaces is one argument and needs nothing.
     c.is_alphanumeric() || matches!(c, ' ' | '/' | '\\' | ':' | '.' | '_' | '-' | '~' | '+')
 }
 
@@ -306,8 +311,9 @@ mod tests {
         assert!(ok("root", "example.com", Some("")));
     }
 
-    /// Each of these would run something on the user's own machine, in at
-    /// least one of the shells the line can be typed into.
+    /// Each of these would have run something on the user's own machine in at
+    /// least one shell, back when the line was typed into one; they stay
+    /// refused (see `check_ssh_target`).
     #[test]
     fn rejects_shell_injection_in_host() {
         for host in [
