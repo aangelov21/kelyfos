@@ -543,6 +543,10 @@ fn build(path: &Path, totals: Totals) -> Option<SessionStats> {
 /// hook events, so the status bar never has to guess which file is current.
 #[tauri::command]
 pub async fn claude_session_stats(path: String) -> Option<SessionStats> {
+    crate::modules::blocking(move || claude_session_stats_now(path)).await.flatten()
+}
+
+fn claude_session_stats_now(path: String) -> Option<SessionStats> {
     let path = PathBuf::from(path);
     if !path.is_file() {
         return None;
@@ -554,6 +558,10 @@ pub async fn claude_session_stats(path: String) -> Option<SessionStats> {
 /// Sessions Claude has recorded for a working directory, newest first.
 #[tauri::command]
 pub async fn claude_sessions(cwd: String, limit: Option<usize>) -> Vec<SessionStats> {
+    crate::modules::blocking(move || claude_sessions_now(cwd, limit)).await.unwrap_or_default()
+}
+
+fn claude_sessions_now(cwd: String, limit: Option<usize>) -> Vec<SessionStats> {
     let limit = limit.unwrap_or(10);
     let Some(dir) = projects_dir().map(|d| d.join(project_slug(&cwd))) else {
         return vec![];
@@ -596,6 +604,10 @@ pub async fn claude_sessions(cwd: String, limit: Option<usize>) -> Vec<SessionSt
 /// session was started), which is no use to anyone reading a status bar.
 #[tauri::command]
 pub async fn git_branch(cwd: String) -> Option<String> {
+    crate::modules::blocking(move || git_branch_now(cwd)).await.flatten()
+}
+
+fn git_branch_now(cwd: String) -> Option<String> {
     let dir = PathBuf::from(&cwd);
     if !dir.is_dir() {
         return None;
@@ -664,6 +676,10 @@ pub struct DailyStats {
 /// Claude's own daily rollup. Absent for a user who has never run it.
 #[tauri::command]
 pub async fn claude_daily_stats(days: Option<usize>) -> Option<DailyStats> {
+    crate::modules::blocking(move || claude_daily_stats_now(days)).await.flatten()
+}
+
+fn claude_daily_stats_now(days: Option<usize>) -> Option<DailyStats> {
     let path = dirs::home_dir()?.join(".claude").join("stats-cache.json");
     let text = std::fs::read_to_string(path).ok()?;
     let cache: StatsCache = serde_json::from_str(&text).ok()?;
