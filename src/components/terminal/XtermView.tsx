@@ -477,7 +477,7 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       exitCode?: number;
     }>(`pty:status:${terminalId}`, (event) => {
       const { status, message, ended, exitCode } = event.payload;
-      setStatus(terminalId, { status, message });
+      setStatus(terminalId, { status, message, ended });
       if (ended) {
         // The card says why and offers the restart; the line marks where in
         // the output it happened, which the card would otherwise cover.
