@@ -11,6 +11,10 @@ import type { TerminalDef, TerminalStatus } from "../lib/types";
 export interface StatusEntry {
   status: TerminalStatus;
   message?: string;
+  /** The session's process has exited (see `emit_ended` in pty/mod.rs). An
+   *  "error" with this set is a connection that failed or dropped, not a
+   *  command that failed in a session still running. */
+  ended?: boolean;
 }
 
 interface TerminalsState {
@@ -107,8 +111,17 @@ export const useTerminalsStore = create<TerminalsState>((set, get) => ({
     // Only an error clears this way. A terminal that is busy or disconnected is
     // reporting something still true, which looking at it does not change.
     if (current?.status !== "error") return;
+    // Seen, the flag goes; what it leaves behind is the truth underneath. A
+    // failed command left a running session, so "connected"; a session that
+    // itself ended (ssh could not connect, or dropped) is gone, and showing it
+    // as connected once looked at would be a green dot on a dead tab.
     set({
-      statuses: { ...get().statuses, [terminalId]: { status: "connected" } },
+      statuses: {
+        ...get().statuses,
+        [terminalId]: current.ended
+          ? { status: "disconnected", ended: true }
+          : { status: "connected" },
+      },
     });
   },
 

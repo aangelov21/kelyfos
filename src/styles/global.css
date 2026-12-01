@@ -450,16 +450,6 @@ body {
   color: var(--text-muted);
 }
 
-/* Has a tab on screen. Says nothing about whether ssh is still connected
-   inside it: the session is a local shell, and that is all the app can see. */
-.host-open {
-  width: 7px;
-  height: 7px;
-  min-width: 7px;
-  border-radius: 50%;
-  background: var(--status-connected);
-}
-
 /* "No matching …" while searching: text, not a row to click. */
 .sidebar-item.sidebar-empty,
 .sidebar-item.sidebar-empty:hover {
