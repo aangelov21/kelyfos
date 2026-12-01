@@ -140,43 +140,6 @@ pub struct ImportResult {
     pub workspace: Workspace,
 }
 
-/// Point an imported layout's tabs at the terminals created for them.
-///
-/// Only a tab node's own `id` is a terminal id. Rows and tabsets carry ids of
-/// their own, and a tab name or anything else that happens to contain an old
-/// id must stay as it is. The previous text replace over the serialised layout
-/// could not tell these apart: an id that was a prefix of another, or empty,
-/// rewrote the wrong strings, the result failed to parse, and the workspace
-/// silently came in with no layout at all.
-///
-/// A tab whose terminal is not in the export keeps its old id; the frontend
-/// prunes tabs that name no terminal, as it does for a deleted one.
-fn remap_tab_ids(
-    node: &mut serde_json::Value,
-    new_ids: &std::collections::HashMap<String, String>,
-) {
-    match node {
-        serde_json::Value::Object(map) => {
-            if map.get("type").and_then(|t| t.as_str()) == Some("tab") {
-                if let Some(serde_json::Value::String(id)) = map.get_mut("id") {
-                    if let Some(new_id) = new_ids.get(id.as_str()) {
-                        *id = new_id.clone();
-                    }
-                }
-            }
-            for child in map.values_mut() {
-                remap_tab_ids(child, new_ids);
-            }
-        }
-        serde_json::Value::Array(items) => {
-            for child in items {
-                remap_tab_ids(child, new_ids);
-            }
-        }
-        _ => {}
-    }
-}
-
 #[tauri::command]
 pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<ImportResult, String> {
     let parsed: serde_json::Value =
@@ -308,6 +271,43 @@ pub fn workspace_duplicate(db: tauri::State<Db>, id: String) -> Result<Workspace
     let mut result = workspace_import(db.clone(), exported)?;
     result.workspace.name = format!("{} (copy)", result.workspace.name);
     storage::workspaces_save(db, result.workspace)
+}
+
+/// Point an imported layout's tabs at the terminals created for them.
+///
+/// Only a tab node's own `id` is a terminal id. Rows and tabsets carry ids of
+/// their own, and a tab name or anything else that happens to contain an old
+/// id must stay as it is. The previous text replace over the serialised layout
+/// could not tell these apart: an id that was a prefix of another, or empty,
+/// rewrote the wrong strings, the result failed to parse, and the workspace
+/// silently came in with no layout at all.
+///
+/// A tab whose terminal is not in the export keeps its old id; the frontend
+/// prunes tabs that name no terminal, as it does for a deleted one.
+fn remap_tab_ids(
+    node: &mut serde_json::Value,
+    new_ids: &std::collections::HashMap<String, String>,
+) {
+    match node {
+        serde_json::Value::Object(map) => {
+            if map.get("type").and_then(|t| t.as_str()) == Some("tab") {
+                if let Some(serde_json::Value::String(id)) = map.get_mut("id") {
+                    if let Some(new_id) = new_ids.get(id.as_str()) {
+                        *id = new_id.clone();
+                    }
+                }
+            }
+            for child in map.values_mut() {
+                remap_tab_ids(child, new_ids);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items {
+                remap_tab_ids(child, new_ids);
+            }
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]
