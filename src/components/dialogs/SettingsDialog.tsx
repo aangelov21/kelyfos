@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { ipc } from "../../lib/ipc";
-import { exportAll, importAll } from "../../lib/backup";
+import {
+  exportAll,
+  importAll,
+  parseBackup,
+  previewBackup,
+  type BackupPreview,
+  type ParsedBackup,
+} from "../../lib/backup";
 import { noAutoAssist } from "../../lib/inputProps";
 import {
   backupAndInstall,
@@ -28,6 +35,7 @@ import { ColorField } from "../common/ColorField";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
 import { ClaudePanel } from "./ClaudePanel";
+import { ImportPreviewDialog } from "./ImportPreviewDialog";
 import { VariablesEditor } from "./VariablesEditor";
 
 interface Props {
@@ -119,6 +127,10 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeName, setThemeName] = useState("");
   const [ioMsg, setIoMsg] = useState("");
+  const [pendingImport, setPendingImport] = useState<{
+    bundle: ParsedBackup;
+    preview: BackupPreview;
+  } | null>(null);
   const [version, setVersion] = useState("");
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
@@ -211,6 +223,8 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
     }
   };
 
+  // Nothing is imported straight from the file picker: the file is parsed,
+  // shown in ImportPreviewDialog, and only imported from there.
   const doImport = async () => {
     const path = await openFileDialog({
       multiple: false,
@@ -218,18 +232,24 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
     });
     if (typeof path !== "string") return;
     try {
-      await importAll(await readTextFile(path));
-      await Promise.all([
-        useSettingsStore.getState().load(),
-        useConnectionsStore.getState().load(),
-        // Presets were left out, so imported ones only appeared after a restart.
-        usePresetsStore.getState().load(),
-        useWorkspacesStore.getState().load(),
-      ]);
-      setIoMsg("Imported.");
+      const bundle = parseBackup(await readTextFile(path));
+      setPendingImport({ bundle, preview: previewBackup(bundle) });
+      setIoMsg("");
     } catch (e) {
       setIoMsg(String(e));
     }
+  };
+
+  const runImport = async (bundle: ParsedBackup) => {
+    await importAll(bundle);
+    await Promise.all([
+      useSettingsStore.getState().load(),
+      useConnectionsStore.getState().load(),
+      // Presets were left out, so imported ones only appeared after a restart.
+      usePresetsStore.getState().load(),
+      useWorkspacesStore.getState().load(),
+    ]);
+    setIoMsg("Imported.");
   };
 
   /** Bake the current theme plus every override into a standalone theme. */
@@ -252,6 +272,7 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
   };
 
   return (
+    <>
     <Modal
       title="Settings"
       onClose={onClose}
@@ -638,5 +659,13 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
         </div>
       </Section>
     </Modal>
+    {pendingImport && (
+      <ImportPreviewDialog
+        preview={pendingImport.preview}
+        onConfirm={() => runImport(pendingImport.bundle)}
+        onClose={() => setPendingImport(null)}
+      />
+    )}
+    </>
   );
 }
