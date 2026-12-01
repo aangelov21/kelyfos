@@ -38,6 +38,14 @@ interface Props {
 
 type SectionId = "terminal" | "claude" | "variables" | "appearance" | "advanced";
 
+/** Settings that only mean something on some platforms are shown only there. */
+const isWindows = navigator.platform.toLowerCase().includes("win");
+
+/** `C:\Windows\system32\cmd.exe` → `cmd.exe`, `/bin/zsh` → `zsh`. */
+function shellName(path: string) {
+  return path.split(/[\\/]/).pop() || path;
+}
+
 /**
  * Palette fields in display order, interleaved so that a two-column row-flow
  * grid puts each normal color beside its bright counterpart (black next to
@@ -121,8 +129,13 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
   const saveCustomTheme = useSettingsStore((s) => s.saveCustomTheme);
   const deleteCustomTheme = useSettingsStore((s) => s.deleteCustomTheme);
 
+  // The actual default, named: on Windows it is COMSPEC (cmd.exe on almost
+  // every machine), and the label used to say "$SHELL" there as well.
+  const [defaultShell, setDefaultShell] = useState("");
+
   useEffect(() => {
     ipc.shellsList().then(setShells).catch(() => setShells([]));
+    ipc.shellDefault().then(setDefaultShell).catch(() => setDefaultShell(""));
     ipc.fontsList().then(setFonts).catch(() => setFonts({ monospace: [], all: [] }));
     currentVersion().then(setVersion).catch(() => setVersion(""));
   }, []);
@@ -252,7 +265,14 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             value={terminal.shell}
             onChange={(shell) => setTerminal({ shell })}
             options={[
-              { value: "", label: "— login shell ($SHELL) —" },
+              {
+                value: "",
+                label: defaultShell
+                  ? `Default: ${shellName(defaultShell)}`
+                  : isWindows
+                    ? "Default (COMSPEC)"
+                    : "Default: login shell ($SHELL)",
+              },
               ...shells.map((s) => ({ value: s, label: s })),
             ]}
           />
@@ -280,6 +300,9 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             Pre-filled as the key file when you create a new SSH-key connection.
           </span>
         </div>
+        {/* zsh and bash only, so on Windows a switch that can do nothing is
+            left out rather than shown working. The stored value is kept. */}
+        {!isWindows && (
         <div className="form-row">
           <label>Shell integration</label>
           <div className="switch-row">
@@ -301,6 +324,7 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             modified. zsh and bash only; takes effect in new terminals.
           </span>
         </div>
+        )}
         <div className="form-row">
           <label>Highlight output</label>
           <div className="switch-row">
@@ -322,10 +346,6 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             to output that arrives from now on.
           </span>
         </div>
-      </Section>
-
-      <Section id="claude" title="Claude Code" open={open === "claude"} onOpen={setOpen}>
-        <ClaudePanel />
       </Section>
 
       <Section
@@ -537,6 +557,13 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             </div>
           </>
         )}
+      </Section>
+
+      {/* Optional tools that work alongside the terminal. After the basics, not
+          among them: an app for SSH should not open its settings on one. */}
+      <Section id="claude" title="Integrations" open={open === "claude"} onOpen={setOpen}>
+        <div className="form-section-title">Claude Code</div>
+        <ClaudePanel />
       </Section>
 
       <Section id="advanced" title="Advanced" open={open === "advanced"} onOpen={setOpen}>
