@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { openConnectionTerminal } from "../../lib/openConnection";
+import { goToConnection } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useAgentsStore } from "../../stores/agents";
@@ -84,15 +84,15 @@ export function QuickSearch({ onClose }: Props) {
       run: () => openWorkspace(w.id),
     }));
 
-    // A connection opens as a terminal in the focused pane of the active
-    // workspace, exactly like double-clicking it in the sidebar.
+    // A host behaves exactly as a click on it in the sidebar does: its tab if
+    // it has one, otherwise a new terminal in the focused pane.
     for (const c of connections) {
       out.push({
         key: `c:${c.id}`,
-        group: "Connections",
+        group: "Hosts",
         label: c.name,
         sub: `${c.username}@${c.host}`,
-        run: () => openConnectionTerminal(c),
+        run: () => goToConnection(c),
       });
     }
 
@@ -156,7 +156,7 @@ export function QuickSearch({ onClose }: Props) {
           {...noAutoAssist}
           autoFocus
           className="quick-search-input"
-          placeholder="Go to workspace, connection or preset…"
+          placeholder="Go to host, workspace or preset…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}

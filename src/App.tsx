@@ -170,9 +170,11 @@ function App() {
         <div className="main">
           <div className="workspace-area">
             {openIds.length === 0 && (
+              // A host opens without a workspace (one is made for it), so the
+              // empty screen points at hosts first.
               <div className="empty-state">
-                <h2>No workspace open</h2>
-                <span>Select or create a workspace in the sidebar.</span>
+                <h2>Nothing open</h2>
+                <span>Click a host in the sidebar to connect, or open a workspace.</span>
               </div>
             )}
             {openIds.map((id) => {
