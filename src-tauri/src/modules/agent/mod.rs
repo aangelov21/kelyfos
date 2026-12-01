@@ -137,14 +137,25 @@ pub fn start(app: AppHandle) {
 }
 
 fn poll_once(app: &AppHandle) {
-    // terminal id -> shell pid, for the sessions currently open.
+    // terminal id -> shell pid, for the sessions currently open. An ssh
+    // session has no pid to search: Claude running on the server is not a
+    // local process, and nothing local runs under the ssh client.
     let sessions: Vec<(String, Option<u32>)> = {
         let manager = app.state::<PtyManager>();
         let map = manager.0.lock().unwrap();
-        map.iter().map(|(id, s)| (id.clone(), s.shell_pid)).collect()
+        map.iter()
+            .map(|(id, s)| (id.clone(), if s.is_ssh { None } else { s.shell_pid }))
+            .collect()
     };
 
-    let tree = ProcessTree::snapshot();
+    // Reading the whole process table every two seconds is the cost of this
+    // poller. With no local session to search, which is the usual state of an
+    // app used for SSH, it is skipped.
+    let tree = if sessions.iter().any(|(_, pid)| pid.is_some()) {
+        ProcessTree::snapshot()
+    } else {
+        None
+    };
     let mut changed: Vec<AgentSnapshot> = Vec::new();
     {
         let manager = app.state::<AgentManager>();
@@ -161,8 +172,9 @@ fn poll_once(app: &AppHandle) {
                 // Not an exact name match: on Windows an npm-installed Claude
                 // Code is a `node` process and there is no `claude` to find.
                 (Some(tree), Some(pid)) => tree.has_descendant_matching(*pid, process::is_claude),
-                // Without a process list, believe whatever the hooks last said
-                // rather than wrongly declaring Claude gone.
+                // Without a process list, or for an ssh session with no local
+                // pid, believe whatever the hooks last said rather than wrongly
+                // declaring Claude gone.
                 _ => states.get(terminal_id).is_some_and(|s| s.present),
             };
 
