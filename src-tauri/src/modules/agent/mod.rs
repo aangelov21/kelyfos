@@ -253,6 +253,15 @@ fn claude_version() -> Option<String> {
 
 #[tauri::command]
 pub async fn claude_health() -> ClaudeHealth {
+    // `claude --version` starts Node, which takes a noticeable fraction of a
+    // second; that belongs on the blocking pool.
+    match crate::modules::blocking(claude_health_now).await {
+        Some(health) => health,
+        None => claude_health_now(),
+    }
+}
+
+fn claude_health_now() -> ClaudeHealth {
     let version = claude_version();
     let installed = version.is_some() || install::claude_dir().is_some_and(|d| d.is_dir());
     let events = install::installed_events();

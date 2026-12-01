@@ -71,7 +71,9 @@ fn scan() -> FontList {
     }
 }
 
-#[tauri::command]
+// Off the main thread: the first call enumerates every installed font, which
+// on a machine with many takes long enough to stall the window.
+#[tauri::command(async)]
 pub fn fonts_list() -> FontList {
     FONTS.get_or_init(scan).clone()
 }

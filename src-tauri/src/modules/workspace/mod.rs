@@ -82,7 +82,9 @@ struct ExportedWorkspace {
     terminals: Vec<ExportedTerminal>,
 }
 
-#[tauri::command]
+// Off the main thread, like import and duplicate: each reads or writes a
+// whole workspace, its terminals and variables, one statement at a time.
+#[tauri::command(async)]
 pub fn workspace_export(db: tauri::State<Db>, id: String) -> Result<String, String> {
     let workspace = {
         let list = storage::workspaces_list(db.clone())?;
@@ -140,7 +142,7 @@ pub struct ImportResult {
     pub workspace: Workspace,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<ImportResult, String> {
     let parsed: serde_json::Value =
         serde_json::from_str(&json_text).map_err(|e| format!("invalid JSON: {}", e))?;
@@ -278,7 +280,7 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
     Ok(ImportResult { workspace })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn workspace_duplicate(db: tauri::State<Db>, id: String) -> Result<Workspace, String> {
     let exported = workspace_export(db.clone(), id)?;
     let mut result = workspace_import(db.clone(), exported)?;
