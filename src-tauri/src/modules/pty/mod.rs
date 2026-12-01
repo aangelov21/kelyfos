@@ -671,7 +671,8 @@ pub async fn pty_cwd(app: AppHandle, terminal_id: String) -> Option<String> {
         let map = manager.0.lock().unwrap();
         foreground_pid(map.get(&terminal_id)?)?
     };
-    cwd_of_pid(pid)
+    // On macOS this spawns lsof, polled every five seconds by the stats bar.
+    crate::modules::blocking(move || cwd_of_pid(pid)).await.flatten()
 }
 
 /// The process whose directory a new terminal should inherit.
