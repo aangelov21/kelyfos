@@ -109,9 +109,9 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
   });
   const [open, setOpen] = useState<SectionId>(initialSection);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [scrollbackDraft, setScrollbackDraft] = useState<string | null>(null);
   const [themeName, setThemeName] = useState("");
   const [ioMsg, setIoMsg] = useState("");
-  const [scrollbackDraft, setScrollbackDraft] = useState<string | null>(null);
   const [version, setVersion] = useState("");
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
