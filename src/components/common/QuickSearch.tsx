@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { goToConnection } from "../../lib/openConnection";
+import { parseAddress } from "../../lib/address";
+import { hostAddress } from "../../lib/hosts";
+import { findSavedHost, goToConnection, quickConnect } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useAgentsStore } from "../../stores/agents";
@@ -39,14 +41,37 @@ interface Item {
   /** Status class for the leading dot. Connections and presets have no live
    *  status of their own, so theirs stays the neutral idle grey. */
   status?: string;
-  run: () => void;
+  run: () => void | Promise<void>;
+  /**
+   * Keep the palette open until `run` settles, and show its error if it
+   * fails. Only quick connect needs it: it saves a host, which the backend
+   * can refuse, and a palette already closed would have nowhere to say so.
+   */
+  waits?: boolean;
 }
 
 interface Props {
   onClose: () => void;
 }
 
-/** Go-to-anything palette: workspaces, then saved connections, then presets. */
+/**
+ * An address typed into the palette, when it is one: it has to name a user,
+ * since a host needs one to be saved and ssh would otherwise guess. Anything
+ * that splits to more than a single host token (an ssh command with other
+ * options, a sentence) is left as an ordinary search.
+ */
+function typedAddress(query: string) {
+  const q = query.trim();
+  if (!q.includes("@")) return null;
+  const { host, username, port } = parseAddress(q);
+  if (!username || !host || /\s/.test(host)) return null;
+  return { host, username, port: port ?? 22 };
+}
+
+/**
+ * Go-to-anything palette: hosts, workspaces and presets, and quick connect
+ * when what is typed is an address.
+ */
 export function QuickSearch({ onClose }: Props) {
   const workspaces = useWorkspacesStore((s) => s.workspaces);
   const activeId = useWorkspacesStore((s) => s.activeId);
@@ -64,8 +89,24 @@ export function QuickSearch({ onClose }: Props) {
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
   const items = useMemo<Item[]>(() => {
-    const out: Item[] = workspaces.map((w) => ({
+    // Hosts first, as in the sidebar: they are what the palette is mostly
+    // opened for. A host behaves exactly as a click on it there does: its tab
+    // if it has one, otherwise a new terminal in the focused pane.
+    const out: Item[] = [...connections]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((c) => ({
+        key: `c:${c.id}`,
+        group: "Hosts",
+        label: c.name,
+        sub: hostAddress(c),
+        run: () => goToConnection(c),
+      }));
+
+    out.push(...workspaces.map((w) => ({
       key: `w:${w.id}`,
       group: "Workspaces",
       label: w.name,
@@ -82,19 +123,7 @@ export function QuickSearch({ onClose }: Props) {
         activity,
       }),
       run: () => openWorkspace(w.id),
-    }));
-
-    // A host behaves exactly as a click on it in the sidebar does: its tab if
-    // it has one, otherwise a new terminal in the focused pane.
-    for (const c of connections) {
-      out.push({
-        key: `c:${c.id}`,
-        group: "Hosts",
-        label: c.name,
-        sub: `${c.username}@${c.host}`,
-        run: () => goToConnection(c),
-      });
-    }
+    })));
 
     // A preset opens the same way, with its settings copied onto the terminal.
     for (const p of presets) {
@@ -112,13 +141,34 @@ export function QuickSearch({ onClose }: Props) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((i) =>
+    const matches = items.filter((i) =>
       `${i.label} ${i.sub ?? ""}`.toLowerCase().includes(q)
     );
-  }, [items, query]);
 
-  // A shrinking result list must not leave the cursor past its end.
-  useEffect(() => setIndex(0), [query]);
+    // Quick connect goes first, so Enter on a typed address connects. When the
+    // address is already saved it says which host it is, and Enter goes there
+    // rather than saving a duplicate.
+    const target = typedAddress(query);
+    if (!target) return matches;
+    const saved = findSavedHost(target, connections);
+    const connect: Item = {
+      key: "quick-connect",
+      group: "Connect",
+      label: `Connect to ${hostAddress(target)}`,
+      sub: saved ? `Saved as ${saved.name}` : "Saves it as a new host",
+      run: () => quickConnect(target),
+      waits: true,
+    };
+    // The saved host would also match the text; one row for it is enough.
+    return [connect, ...matches.filter((i) => !saved || i.key !== `c:${saved.id}`)];
+  }, [items, query, connections]);
+
+  // A shrinking result list must not leave the cursor past its end, and an
+  // error belongs to the query that caused it.
+  useEffect(() => {
+    setIndex(0);
+    setError("");
+  }, [query]);
 
   useEffect(() => {
     listRef.current
@@ -126,10 +176,21 @@ export function QuickSearch({ onClose }: Props) {
       ?.scrollIntoView({ block: "nearest" });
   }, [index, filtered]);
 
-  const choose = (item: Item | undefined) => {
-    if (!item) return;
-    onClose();
-    item.run();
+  const choose = async (item: Item | undefined) => {
+    if (!item || busy) return;
+    if (!item.waits) {
+      onClose();
+      item.run();
+      return;
+    }
+    setBusy(true);
+    try {
+      await item.run();
+      onClose();
+    } catch (e) {
+      setError(String(e));
+      setBusy(false);
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -156,11 +217,16 @@ export function QuickSearch({ onClose }: Props) {
           {...noAutoAssist}
           autoFocus
           className="quick-search-input"
-          placeholder="Go to host, workspace or preset…"
+          placeholder="Go to a host, or type user@host to connect…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
         />
+        {error && (
+          <div className="quick-search-error" role="alert">
+            {error}
+          </div>
+        )}
         <div className="quick-search-list" ref={listRef}>
           {filtered.length === 0 && (
             <div className="quick-search-empty">No matches</div>
