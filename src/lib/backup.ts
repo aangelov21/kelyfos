@@ -1,7 +1,8 @@
 import { ipc } from "./ipc";
 import type { TagColorMap } from "./tags";
 import type { AppTheme } from "./themes";
-import type { Connection, Preset, StartupTask, Variable } from "./types";
+import type { Connection, PortForward, Preset, StartupTask, Variable } from "./types";
+import { forwardLabel } from "./hosts";
 
 const BACKUP_TYPE = "kelyfos-backup";
 const BACKUP_VERSION = 1;
@@ -80,7 +81,8 @@ export interface PreviewCommand {
 }
 
 export interface BackupPreview {
-  hosts: { name: string; address: string; keyPath: string | null }[];
+  /** `forwards` is listed because each rule opens a port when the host connects. */
+  hosts: { name: string; address: string; keyPath: string | null; forwards: string[] }[];
   /** Every startup command, in the order it would run. */
   commands: PreviewCommand[];
   workspaces: number;
@@ -93,7 +95,14 @@ export interface BackupPreview {
 interface ExportedTerminalLike {
   title?: string;
   startupTasks?: StartupTask[];
-  connection?: { name?: string; host?: string; port?: number; username?: string; keyPath?: string | null } | null;
+  connection?: {
+    name?: string;
+    host?: string;
+    port?: number;
+    username?: string;
+    keyPath?: string | null;
+    forwards?: PortForward[];
+  } | null;
 }
 
 const commandsOf = (tasks: StartupTask[] | undefined) =>
@@ -115,7 +124,12 @@ export function previewBackup(bundle: ParsedBackup): BackupPreview {
     if (!c?.host) return;
     const address = `${c.username ?? ""}@${c.host}${c.port && c.port !== 22 ? `:${c.port}` : ""}`;
     if (hosts.some((h) => h.address === address)) return;
-    hosts.push({ name: c.name || c.host, address, keyPath: c.keyPath || null });
+    hosts.push({
+      name: c.name || c.host,
+      address,
+      keyPath: c.keyPath || null,
+      forwards: (c.forwards ?? []).map(forwardLabel),
+    });
   };
 
   for (const c of bundle.connections ?? []) addHost(c);

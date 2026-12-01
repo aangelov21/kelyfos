@@ -30,6 +30,10 @@ struct ExportedConnection {
     auth_method: AuthMethod,
     #[serde(default)]
     key_path: Option<String>,
+    /// Carried with the host: a forward is part of what the connection is for.
+    /// The import preview lists them, since each one opens a port.
+    #[serde(default)]
+    forwards: Vec<PortForward>,
 }
 
 impl ExportedConnection {
@@ -46,6 +50,7 @@ impl ExportedConnection {
             folder: c.folder.clone(),
             auth_method: c.auth_method,
             key_path: c.key_path.clone(),
+            forwards: c.forwards.clone(),
         }
     }
 }
@@ -229,6 +234,7 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
                                 // Not exported: it names a host by its id on
                                 // the machine that wrote the file.
                                 jump_host_id: None,
+                                forwards: ec.forwards.clone(),
                                 created_at: String::new(),
                                 updated_at: String::new(),
                             },

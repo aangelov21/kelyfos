@@ -33,7 +33,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
 
-use crate::modules::models::{AuthMethod, Connection, SessionCmd, StartupTask};
+use crate::modules::models::{
+    AuthMethod, Connection, ForwardKind, PortForward, SessionCmd, StartupTask,
+};
 use crate::modules::process;
 use crate::modules::shell_integration::{
     self,
@@ -266,6 +268,11 @@ fn ssh_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
         args.push("-J".into());
         args.push(jumps.iter().map(jump_spec).collect::<Vec<_>>().join(","));
     }
+    for f in &conn.forwards {
+        let (flag, spec) = forward_spec(f);
+        args.push(flag.into());
+        args.push(spec);
+    }
     if conn.port != 22 {
         args.push("-p".into());
         args.push(conn.port.to_string());
@@ -278,6 +285,22 @@ fn ssh_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
     }
     args.push(format!("{}@{}", conn.username, conn.host));
     args
+}
+
+/// One forwarding rule as ssh takes it. No bind address, so ssh binds the
+/// listening side to loopback; an IPv6 target is bracketed, since the spec is
+/// colon-separated.
+fn forward_spec(f: &PortForward) -> (&'static str, String) {
+    let host = if f.target_host.contains(':') {
+        format!("[{}]", f.target_host)
+    } else {
+        f.target_host.clone()
+    };
+    match f.kind {
+        ForwardKind::Local => ("-L", format!("{}:{host}:{}", f.listen_port, f.target_port)),
+        ForwardKind::Remote => ("-R", format!("{}:{host}:{}", f.listen_port, f.target_port)),
+        ForwardKind::Dynamic => ("-D", f.listen_port.to_string()),
+    }
 }
 
 /// One hop of `-J`: `user@host[:port]`. An IPv6 address is bracketed, since
@@ -342,9 +365,11 @@ pub async fn pty_open(
     // before that check existed, or edited in the database by hand, never went
     // through it. Refuse here too, before ssh is started with them.
     if let Some(c) = &conn {
-        c.check_ssh_target().map_err(|e| {
-            format!("Connection \"{}\" was not opened. {e} Edit the connection to fix it.", c.name)
-        })?;
+        c.check_ssh_target()
+            .and_then(|_| c.check_forwards())
+            .map_err(|e| {
+                format!("Connection \"{}\" was not opened. {e} Edit the connection to fix it.", c.name)
+            })?;
     }
     // A jump host goes on the same command line, so it passes the same check.
     for hop in &jumps {
@@ -1041,6 +1066,7 @@ mod tests {
             auth_method: auth,
             key_path: key_path.map(String::from),
             jump_host_id: None,
+            forwards: vec![],
             created_at: String::new(),
             updated_at: String::new(),
         }
@@ -1117,5 +1143,26 @@ mod tests {
     fn a_host_with_no_jumps_gets_no_dash_j() {
         let target = conn(AuthMethod::Password, 22, None);
         assert!(!ssh_args(&target, &[]).contains(&"-J".to_string()));
+    }
+
+    /// Each rule is a flag and a spec of its own, binding to loopback (no bind
+    /// address), with an IPv6 target bracketed.
+    #[test]
+    fn forwards_become_their_own_flags() {
+        let mut c = conn(AuthMethod::Password, 22, None);
+        c.forwards = vec![
+            PortForward { kind: ForwardKind::Local, listen_port: 5432, target_host: "db.internal".into(), target_port: 5432 },
+            PortForward { kind: ForwardKind::Remote, listen_port: 8080, target_host: "::1".into(), target_port: 3000 },
+            PortForward { kind: ForwardKind::Dynamic, listen_port: 1080, target_host: String::new(), target_port: 0 },
+        ];
+        assert_eq!(
+            ssh_args(&c, &[]),
+            [
+                "-L", "5432:db.internal:5432",
+                "-R", "8080:[::1]:3000",
+                "-D", "1080",
+                "root@example.com",
+            ]
+        );
     }
 }

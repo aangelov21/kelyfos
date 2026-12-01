@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS connections (
   key_path TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  jump_host_id TEXT REFERENCES connections(id) ON DELETE SET NULL
+  jump_host_id TEXT REFERENCES connections(id) ON DELETE SET NULL,
+  forwards TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -106,11 +107,18 @@ pub struct Migration {
 /// safe precisely once, before the first public release; from the first tagged
 /// build onward the immutability rule above applies and a change goes in as a
 /// new step, never by editing `SCHEMA` alone.
-const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "add connections.jump_host_id",
-    run: add_jump_host_id,
-}];
+const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "add connections.jump_host_id",
+        run: add_jump_host_id,
+    },
+    Migration {
+        version: 2,
+        name: "add connections.forwards",
+        run: add_forwards,
+    },
+];
 
 /// v1: hosts reached through another saved host (`ssh -J`). The reference
 /// clears itself when that host is deleted, so a host never points at nothing;
@@ -122,6 +130,15 @@ fn add_jump_host_id(tx: &Transaction) -> rusqlite::Result<()> {
         tx.execute_batch(
             "ALTER TABLE connections ADD COLUMN jump_host_id TEXT \n             REFERENCES connections(id) ON DELETE SET NULL",
         )?;
+    }
+    Ok(())
+}
+
+/// v2: port forwarding rules per host, a JSON array like `tags`. Every
+/// existing host starts with none.
+fn add_forwards(tx: &Transaction) -> rusqlite::Result<()> {
+    if !has_column(tx, "connections", "forwards")? {
+        tx.execute_batch("ALTER TABLE connections ADD COLUMN forwards TEXT NOT NULL DEFAULT '[]'")?;
     }
     Ok(())
 }
@@ -431,6 +448,7 @@ mod tests {
             .unwrap();
         assert_eq!(c.host, "example.test");
         assert_eq!(c.jump_host_id, None, "added by v1, empty for existing hosts");
+        assert!(c.forwards.is_empty(), "added by v2, empty for existing hosts");
 
         // The whole point: the list queries the UI runs must not error.
         let mut stmt = conn.prepare("SELECT * FROM presets").unwrap();
