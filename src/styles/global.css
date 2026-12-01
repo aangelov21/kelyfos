@@ -396,6 +396,87 @@ body {
   border-radius: 6px;
 }
 
+/* A host is one row: avatar, then name over user@host. Tighter than the other
+   rows because it carries two lines of text where they carry one. */
+.sidebar-item.host-item {
+  gap: 10px;
+  padding: 6px 10px;
+}
+
+/* Filled with the first tag's colour, so hosts of one environment read as a
+   group down the list; untagged ones stay a quiet outline. */
+.host-avatar {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--host-color, var(--text-muted));
+}
+
+.host-avatar.untagged {
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.host-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.host-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Has a tab on screen. Says nothing about whether ssh is still connected
+   inside it: the session is a local shell, and that is all the app can see. */
+.host-open {
+  width: 7px;
+  height: 7px;
+  min-width: 7px;
+  border-radius: 50%;
+  background: var(--status-connected);
+}
+
+/* "No matching …" while searching: text, not a row to click. */
+.sidebar-item.sidebar-empty,
+.sidebar-item.sidebar-empty:hover {
+  color: var(--text-muted);
+  background: none;
+  cursor: default;
+}
+
+/* The one prompt an empty app shows, so it is the hosts list that asks first. */
+.sidebar-cta {
+  width: calc(100% - 16px);
+  margin: 4px 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-cta:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
 /* Drag image for a connection dragged into a workspace: a ghost of the tab it
    is about to become. Parked off-screen — the browser only needs to rasterize
    it, it is never seen in place. The same ghost is used by FlexLayout when a

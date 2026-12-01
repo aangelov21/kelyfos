@@ -5,7 +5,7 @@ import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { CONNECTION_DRAG_TYPE, setDraggedConnection } from "../../lib/dragConnection";
 import { PRESET_DRAG_TYPE, setDraggedPreset } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
-import { openConnectionTerminal } from "../../lib/openConnection";
+import { goToConnection, openConnectionTerminal } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
@@ -95,6 +95,19 @@ function ChevronIcon({ dir }: { dir: "left" | "right" }) {
 const byName = <T extends { name: string }>(a: T, b: T) =>
   a.name.localeCompare(b.name);
 
+/** `user@host`, with the port only when it is not the default. */
+function hostAddress(c: Connection) {
+  return `${c.username}@${c.host}${c.port !== 22 ? `:${c.port}` : ""}`;
+}
+
+/**
+ * First letter or digit of the name. One character, not two: the avatar is a
+ * landmark, and its colour (the first tag's) does the grouping.
+ */
+function hostInitial(name: string) {
+  return (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+}
+
 interface Menu {
   x: number;
   y: number;
@@ -111,6 +124,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
   const setWsSearch = useWorkspacesStore((s) => s.setSearch);
   const openWorkspace = useWorkspacesStore((s) => s.open);
   const activeId = useWorkspacesStore((s) => s.activeId);
+  const openIds = useWorkspacesStore((s) => s.openIds);
   const removeWorkspace = useWorkspacesStore((s) => s.remove);
   const duplicateWorkspace = useWorkspacesStore((s) => s.duplicate);
 
@@ -180,10 +194,23 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
         (c) =>
           c.name.toLowerCase().includes(q) ||
           c.host.toLowerCase().includes(q) ||
+          c.username.toLowerCase().includes(q) ||
           c.tags.some((t) => t.toLowerCase().includes(q))
       )
       .sort(byName);
   }, [connections, wsSearch]);
+
+  // Tabs per host that are on screen. Only open workspaces count: a terminal
+  // saved in a closed one has no session behind it.
+  const openCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const id of openIds) {
+      for (const t of byWorkspace[id] ?? []) {
+        if (t.connectionId) counts[t.connectionId] = (counts[t.connectionId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [openIds, byWorkspace]);
 
   const filteredPresets = useMemo(() => {
     const q = wsSearch.toLowerCase();
@@ -259,7 +286,8 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
       x: e.clientX,
       y: e.clientY,
       items: [
-        { label: "Open terminal", onClick: () => openConnectionTerminal(c) },
+        { label: "Connect", onClick: () => goToConnection(c) },
+        { label: "Open new session", onClick: () => openConnectionTerminal(c) },
         { label: "Edit…", onClick: () => setEditConnection(c) },
         { label: "Duplicate", onClick: () => duplicateConnection(c.id) },
         { separator: true, label: "" },
@@ -269,8 +297,8 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
           onClick: () => {
             const affected = presets.filter((p) => p.connectionId === c.id);
             setConfirming({
-              title: "Delete connection",
-              message: `Delete connection "${c.name}"?`,
+              title: "Delete host",
+              message: `Delete host "${c.name}"?`,
               detail: affected.length
                 ? `${affected.length} preset(s) built on it are deleted too: ${affected
                     .map((p) => p.name)
@@ -438,6 +466,101 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
       </div>
 
       <ScrollArea className="sidebar-content">
+        {/* Hosts first: reaching a server is what the app is opened for, and
+            workspaces and presets are ways of arranging that afterwards. */}
+        <div className="sidebar-section-title">
+          <span className="section-label">
+            <ConnectionsIcon />
+            Hosts
+          </span>
+          <button title="New host" onClick={() => setCreatingConnection(true)}>＋</button>
+        </div>
+        {connectionFolders.map(([folder, list]) => (
+          <div key={folder || "_root"}>
+            {folder && (
+              <div
+                className="sidebar-folder"
+                onClick={() => toggleFolder(folder)}
+                title={isCollapsed(folder) ? "Expand" : "Collapse"}
+              >
+                <span className="folder-caret">
+                  {isCollapsed(folder) ? "▸" : "▾"}
+                </span>
+                {folder}
+                <span className="folder-count">{list.length}</span>
+              </div>
+            )}
+            {!isCollapsed(folder) && list.map((c) => {
+              const open = openCounts[c.id] ?? 0;
+              return (
+                <div
+                  key={c.id}
+                  className="sidebar-item host-item"
+                  draggable
+                  onDragStart={(e) => {
+                    setDraggedConnection(c);
+                    // "move" (not "copy") so no platform + badge rides along;
+                    // it also matches the dropEffect FlexLayout sets on hover.
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData(CONNECTION_DRAG_TYPE, c.id);
+                    e.dataTransfer.setData("text/plain", c.name);
+                    e.dataTransfer.setDragImage(makeDragImage(c.name), 16, 18);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedConnection(null);
+                    dragImageRef.current?.remove();
+                    dragImageRef.current = null;
+                  }}
+                  // One click connects. The second click of a double-click is
+                  // dropped: opening used to take a double-click, and the first
+                  // click's terminal is not saved yet when the second lands, so
+                  // the habit would otherwise open the host twice.
+                  onClick={(e) => {
+                    if (e.detail <= 1) goToConnection(c);
+                  }}
+                  onContextMenu={(e) => connectionMenu(e, c)}
+                  title={[
+                    c.name,
+                    hostAddress(c),
+                    c.tags.length ? c.tags.join(", ") : "",
+                    open ? `Open in ${open} tab${open > 1 ? "s" : ""}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n")}
+                  style={folder ? { paddingLeft: 24 } : undefined}
+                >
+                  {/* Tags no longer get a line of chips here: the first one
+                      colours the avatar, all of them are in the tooltip and
+                      the search, and the row stays one host tall. */}
+                  <span
+                    className={`host-avatar${c.tags.length ? "" : " untagged"}`}
+                    style={
+                      c.tags.length
+                        ? ({ "--host-color": tagColor(c.tags[0], tagColors) } as React.CSSProperties)
+                        : undefined
+                    }
+                  >
+                    {hostInitial(c.name)}
+                  </span>
+                  <span className="host-text">
+                    <span className="item-name">{c.name}</span>
+                    <span className="host-address">{hostAddress(c)}</span>
+                  </span>
+                  {open > 0 && <span className="host-open" />}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {filteredConnections.length === 0 &&
+          (wsSearch ? (
+            <div className="sidebar-item sidebar-empty">No matching hosts</div>
+          ) : (
+            <button className="sidebar-cta" onClick={() => setCreatingConnection(true)}>
+              ＋ Add your first host
+            </button>
+          ))}
+
         <div className="sidebar-section-title">
           <span className="section-label">
             <WorkspacesIcon />
@@ -476,10 +599,10 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
             )}
           </div>
         ))}
-        {filteredWorkspaces.length === 0 && (
-          <div className="sidebar-item" style={{ color: "var(--text-muted)" }}>
-            No workspaces
-          </div>
+        {/* An empty section is just its heading and ＋. A "No workspaces" row
+            under it only repeated that, three times over on a first launch. */}
+        {filteredWorkspaces.length === 0 && wsSearch && (
+          <div className="sidebar-item sidebar-empty">No matching workspaces</div>
         )}
 
         <div className="sidebar-section-title">
@@ -523,77 +646,8 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
             )}
           </div>
         ))}
-        {filteredPresets.length === 0 && (
-          <div className="sidebar-item" style={{ color: "var(--text-muted)" }}>
-            No presets
-          </div>
-        )}
-
-        <div className="sidebar-section-title">
-          <span className="section-label">
-            <ConnectionsIcon />
-            Connections
-          </span>
-          <button title="New connection" onClick={() => setCreatingConnection(true)}>＋</button>
-        </div>
-        {connectionFolders.map(([folder, list]) => (
-          <div key={folder || "_root"}>
-            {folder && (
-              <div
-                className="sidebar-folder"
-                onClick={() => toggleFolder(folder)}
-                title={isCollapsed(folder) ? "Expand" : "Collapse"}
-              >
-                <span className="folder-caret">
-                  {isCollapsed(folder) ? "▸" : "▾"}
-                </span>
-                {folder}
-                <span className="folder-count">{list.length}</span>
-              </div>
-            )}
-            {!isCollapsed(folder) && list.map((c) => (
-              <div
-                key={c.id}
-                className={`sidebar-item${c.tags.length ? " has-tags" : ""}`}
-                draggable
-                onDragStart={(e) => {
-                  setDraggedConnection(c);
-                  // "move" (not "copy") so no platform + badge rides along;
-                  // it also matches the dropEffect FlexLayout sets on hover.
-                  e.dataTransfer.effectAllowed = "move";
-                  e.dataTransfer.setData(CONNECTION_DRAG_TYPE, c.id);
-                  e.dataTransfer.setData("text/plain", c.name);
-                  e.dataTransfer.setDragImage(makeDragImage(c.name), 16, 18);
-                }}
-                onDragEnd={() => {
-                  setDraggedConnection(null);
-                  dragImageRef.current?.remove();
-                  dragImageRef.current = null;
-                }}
-                onDoubleClick={() => openConnectionTerminal(c)}
-                onContextMenu={(e) => connectionMenu(e, c)}
-                title={`${c.name}\n${c.username}@${c.host}:${c.port}`}
-                style={folder ? { paddingLeft: 24 } : undefined}
-              >
-                <span className="item-main">
-                  <span className="dot" />
-                  <span className="item-name">{c.name}</span>
-                </span>
-                {c.tags.length > 0 && (
-                  <span className="item-tags">
-                    {c.tags.map((t) => (
-                      <TagChip key={t} tag={t} />
-                    ))}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-        {filteredConnections.length === 0 && (
-          <div className="sidebar-item" style={{ color: "var(--text-muted)" }}>
-            No connections
-          </div>
+        {filteredPresets.length === 0 && wsSearch && (
+          <div className="sidebar-item sidebar-empty">No matching presets</div>
         )}
       </ScrollArea>
 
