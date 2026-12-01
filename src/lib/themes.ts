@@ -257,6 +257,12 @@ export interface TerminalSettings {
   cursorStyle: "block" | "underline" | "bar";
   cursorBlink: boolean;
   padding: number;
+  /**
+   * Lines kept above the screen, per terminal. The largest memory cost a
+   * terminal has: xterm keeps about 12 bytes a cell, so 10,000 lines of a
+   * 200-column pane is some 24 MB once it fills.
+   */
+  scrollback: number;
   // Optional per-user overrides of the theme's terminal colors
   foreground?: string;
   background?: string;
@@ -277,6 +283,7 @@ export const defaultTerminalSettings: TerminalSettings = {
   cursorStyle: "block",
   cursorBlink: true,
   padding: 8,
+  scrollback: 10_000,
   palette: {},
 };
 
