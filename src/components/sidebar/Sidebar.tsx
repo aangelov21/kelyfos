@@ -7,6 +7,7 @@ import { PRESET_DRAG_TYPE, setDraggedPreset } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
 import { goToConnection, openConnectionTerminal } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
+import { groupByFolder, hostAddress, hostInitial } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
 import type { Connection, Preset, Workspace } from "../../lib/types";
@@ -94,19 +95,6 @@ function ChevronIcon({ dir }: { dir: "left" | "right" }) {
  */
 const byName = <T extends { name: string }>(a: T, b: T) =>
   a.name.localeCompare(b.name);
-
-/** `user@host`, with the port only when it is not the default. */
-function hostAddress(c: Connection) {
-  return `${c.username}@${c.host}${c.port !== 22 ? `:${c.port}` : ""}`;
-}
-
-/**
- * First letter or digit of the name. One character, not two: the avatar is a
- * landmark, and its colour (the first tag's) does the grouping.
- */
-function hostInitial(name: string) {
-  return (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
-}
 
 interface Menu {
   x: number;
@@ -223,14 +211,10 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
       .sort(byName);
   }, [presets, wsSearch]);
 
-  const connectionFolders = useMemo(() => {
-    const map = new Map<string, Connection[]>();
-    for (const c of filteredConnections) {
-      const key = c.folder || "";
-      map.set(key, [...(map.get(key) ?? []), c]);
-    }
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [filteredConnections]);
+  const connectionFolders = useMemo(
+    () => groupByFolder(filteredConnections),
+    [filteredConnections]
+  );
 
   // While searching, every folder opens: a hidden match reads as "no results".
   const isCollapsed = (folder: string) =>
