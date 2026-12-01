@@ -1,4 +1,5 @@
 import type { Connection } from "./types";
+import { emptyConnection, useConnectionsStore } from "../stores/connections";
 import { useTerminalsStore } from "../stores/terminals";
 import { useWorkspacesStore } from "../stores/workspaces";
 import { getWorkspace, whenWorkspaceReady } from "./workspaceHandles";
@@ -41,35 +42,97 @@ export function goToConnection(c: Connection) {
 }
 
 /**
- * Open a saved connection as a terminal in the currently active workspace, in
- * whichever pane has the focus (the layout adds new tabs to the active tabset).
- * With no workspace open it falls back to an auto-created "Terminals" one.
+ * Where a terminal opened from outside the grid goes: the active workspace, in
+ * whichever pane has the focus (the layout adds new tabs to the active
+ * tabset). With no workspace open it falls back to an auto-created
+ * "Terminals" one, so opening a host never starts with "make a workspace".
  */
-export async function openConnectionTerminal(c: Connection) {
+async function targetWorkspace() {
   const wsState = useWorkspacesStore.getState();
-  let ws = wsState.workspaces.find((w) => w.id === wsState.activeId);
-  if (!ws) {
-    ws =
-      wsState.workspaces.find((w) => w.name === "Terminals") ??
-      (await wsState.save({
-        id: "",
-        name: "Terminals",
-        description: "Standalone terminals",
-        tags: [],
-        icon: "terminal",
-        layout: null,
-        createdAt: "",
-        updatedAt: "",
-      }));
-  }
+  const active = wsState.workspaces.find((w) => w.id === wsState.activeId);
+  if (active) return active;
+  return (
+    wsState.workspaces.find((w) => w.name === "Terminals") ??
+    (await wsState.save({
+      id: "",
+      name: "Terminals",
+      description: "Standalone terminals",
+      tags: [],
+      icon: "terminal",
+      layout: null,
+      createdAt: "",
+      updatedAt: "",
+    }))
+  );
+}
+
+async function openTerminalIn(connection: Connection | null) {
+  const ws = await targetWorkspace();
   await useTerminalsStore.getState().save({
     id: "",
     workspaceId: ws.id,
-    connectionId: c.id,
-    title: c.name,
+    connectionId: connection?.id ?? null,
+    title: connection?.name ?? "Terminal",
     startupTasks: [],
     sortOrder: 0,
     shell: "",
   });
-  wsState.open(ws.id);
+  useWorkspacesStore.getState().open(ws.id);
+}
+
+/** Open a saved connection as a new terminal; see `targetWorkspace`. */
+export function openConnectionTerminal(c: Connection) {
+  return openTerminalIn(c);
+}
+
+/** A local shell in a new tab, for when there is no grid to press ＋ in. */
+export function openLocalTerminal() {
+  return openTerminalIn(null);
+}
+
+export interface QuickTarget {
+  host: string;
+  username: string;
+  port: number;
+}
+
+/**
+ * The saved host an address typed into quick connect already is. The host
+ * compares case-insensitively, as DNS does; username and port exactly.
+ */
+export function findSavedHost(target: QuickTarget, connections: Connection[]) {
+  const host = target.host.toLowerCase();
+  return connections.find(
+    (c) =>
+      c.host.toLowerCase() === host &&
+      c.username === target.username &&
+      c.port === target.port
+  );
+}
+
+/**
+ * Quick connect: the saved host with this address if there is one, otherwise
+ * a new one saved under its own address and opened.
+ *
+ * Saved, rather than connected to without a record, because every terminal
+ * names the connection it runs: that is what reconnects it, restores it after
+ * a restart, and lists it in the sidebar. An unsaved session would need a
+ * second path through all three. Rejects with the backend's message when the
+ * address is refused, so the caller can show why.
+ */
+export async function quickConnect(target: QuickTarget) {
+  const { connections, save } = useConnectionsStore.getState();
+  const existing = findSavedHost(target, connections);
+  if (existing) {
+    await goToConnection(existing);
+    return;
+  }
+  const saved = await save({
+    ...emptyConnection(),
+    name: target.host,
+    host: target.host,
+    username: target.username,
+    port: target.port,
+  });
+  await openConnectionTerminal(saved);
 }

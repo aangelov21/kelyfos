@@ -866,6 +866,168 @@ body {
   color: var(--text);
 }
 
+/* ---------- Home (nothing open) ---------- */
+
+/* Top-aligned rather than centred like the old empty state: it is a list to
+   scan, and a list that moves when hosts are added reads badly. */
+.home {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.home-inner {
+  width: min(880px, 100%);
+  padding: 48px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.home h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.home button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Looks like a field, opens the palette. */
+.home-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: text;
+}
+
+.home-search:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.home-kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+.home-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.home-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-group-title {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+}
+
+.home-group-title span {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+/* Same avatar and two lines as the sidebar row (.host-avatar, .host-text),
+   on a card. */
+.home-host {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-host:hover {
+  background: var(--bg-elevated);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.home-host .item-name,
+.home-host .host-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-host .item-name {
+  font-weight: 600;
+}
+
+/* First run: two large choices instead of an empty grid. */
+.home-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.home-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-choice span {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.home-choice.primary {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel));
+}
+
+.home-choice:hover {
+  border-color: var(--accent);
+}
+
 /* Dropping a sidebar connection on an empty workspace creates its first
    terminal — mirror the outline FlexLayout draws once tabs exist. */
 .empty-state.drop-target {
@@ -1208,6 +1370,15 @@ button.btn:disabled:hover {
   padding: 16px 10px;
   color: var(--text-muted);
   text-align: center;
+}
+
+/* Quick connect refused the address: said where it was typed, and the palette
+   stays open so it can be fixed in place. */
+.quick-search-error {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--status-error);
+  font-size: 12.5px;
 }
 
 /* ---------- Modal ---------- */
