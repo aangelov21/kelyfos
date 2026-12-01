@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { parseAddress } from "../../lib/address";
 import type { Connection } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
+import { openConnectionTerminal } from "../../lib/openConnection";
 import { emptyConnection, useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { Modal } from "../common/Modal";
@@ -16,6 +18,15 @@ interface Props {
 /** Sentinel option value; no folder can be named this. */
 const NEW_FOLDER = " new";
 
+/**
+ * The host form. Ordered the way people know a server: by its address first.
+ * Everything that only organises the list (name, folder, tags) is optional and
+ * comes after, with folder and tags folded away until wanted.
+ *
+ * It is a side panel rather than a centred dialog so the host list stays in
+ * view, which is what makes "is this one already here?" answerable while
+ * typing.
+ */
 export function ConnectionDialog({ connection, onClose }: Props) {
   const save = useConnectionsStore((s) => s.save);
   const connections = useConnectionsStore((s) => s.connections);
@@ -26,6 +37,11 @@ export function ConnectionDialog({ connection, onClose }: Props) {
   );
   const [error, setError] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
+  // Open when there is something in it to see. For a first host, folder and
+  // tags are two more decisions in front of the one that matters.
+  const [organizing, setOrganizing] = useState(
+    Boolean(connection?.folder || connection?.tags.length)
+  );
 
   const folders = useMemo(() => {
     const names = new Set(connections.map((x) => x.folder).filter(Boolean));
@@ -35,41 +51,190 @@ export function ConnectionDialog({ connection, onClose }: Props) {
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [connections, c.folder]);
 
-  const patch = (p: Partial<Connection>) => setC({ ...c, ...p });
+  const patch = (p: Partial<Connection>) => setC((prev) => ({ ...prev, ...p }));
 
-  const submit = async () => {
-    if (!c.name.trim() || !c.host.trim() || !c.username.trim()) {
-      setError("Name, host and username are required.");
+  /**
+   * Take a pasted or typed address apart. Fields the text did not contain are
+   * left as they were, so pasting a bare host keeps the username already set.
+   * Run on paste and on leaving the field, never per keystroke: "web:2" on the
+   * way to "web:2222" would otherwise be split at the first digit.
+   */
+  const applyAddress = (raw: string) => {
+    const { host, username, port } = parseAddress(raw);
+    patch({ host, ...(username ? { username } : {}), ...(port ? { port } : {}) });
+  };
+
+  const submit = async (connect: boolean) => {
+    // The field may still hold "user@host" if Enter or a button was reached
+    // without leaving it, so the split happens here as well.
+    const parsed = parseAddress(c.host);
+    const next: Connection = {
+      ...c,
+      host: parsed.host,
+      username: (parsed.username ?? c.username).trim(),
+      port: parsed.port ?? c.port,
+    };
+    // A name is for telling hosts apart in the list. Until there is one the
+    // address does that job, so it is what the row shows.
+    next.name = next.name.trim() || next.host;
+
+    if (!next.host || !next.username) {
+      setC(next);
+      setError("An address and a username are needed.");
       return;
     }
     try {
-      await save(c);
+      const saved = await save(next);
       onClose();
+      if (connect) openConnectionTerminal(saved);
     } catch (e) {
+      setC(next);
       setError(String(e));
     }
   };
 
+  const organizeSummary =
+    [c.folder, c.tags.join(", ")].filter(Boolean).join(" · ") || "Folder and tags";
+
   return (
     <Modal
-      title={connection ? "Edit connection" : "New connection"}
+      side
+      title={connection ? "Edit host" : "New host"}
       onClose={onClose}
-      width={520}
+      width={420}
       footer={
         <>
-          {error && <span style={{ color: "var(--status-error)", marginRight: "auto" }}>{error}</span>}
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={submit}>Save</button>
+          <button className="btn" onClick={() => submit(false)}>Save</button>
+          <button className="btn primary" onClick={() => submit(true)}>
+            Save and connect
+          </button>
         </>
       }
     >
-      <div className="form-section">
-        <div className="form-section-title">Basic</div>
-        <div className="form-grid">
-          <div className="form-row">
-            <label>Name *</label>
-            <input {...noAutoAssist} value={c.name} onChange={(e) => patch({ name: e.target.value })} autoFocus />
-          </div>
+      <div className="form-row">
+        <label htmlFor="host-address">Address</label>
+        <input
+          {...noAutoAssist}
+          id="host-address"
+          autoFocus
+          value={c.host}
+          placeholder="host, user@host or user@host:port"
+          onChange={(e) => patch({ host: e.target.value })}
+          onPaste={(e) => {
+            // Only a paste that carries more than a host is taken over; a
+            // plain fragment pastes normally, wherever the caret is.
+            const text = e.clipboardData.getData("text");
+            if (/[@:\s]/.test(text.trim())) {
+              e.preventDefault();
+              applyAddress(text);
+            }
+          }}
+          onBlur={() => applyAddress(c.host)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit(true);
+          }}
+        />
+        <span className="hint">
+          Paste a whole address, even an ssh command, and it is split into the
+          fields below.
+        </span>
+      </div>
+
+      <div className="form-grid host-form-grid">
+        <div className="form-row">
+          <label htmlFor="host-username">Username</label>
+          <input
+            {...noAutoAssist}
+            id="host-username"
+            value={c.username}
+            onChange={(e) => patch({ username: e.target.value })}
+          />
+        </div>
+        <div className="form-row">
+          <label htmlFor="host-port">Port</label>
+          <input
+            {...noAutoAssist}
+            id="host-port"
+            type="number"
+            value={c.port}
+            onChange={(e) => patch({ port: Number(e.target.value) || 22 })}
+          />
+        </div>
+      </div>
+
+      <div className="form-row">
+        <label htmlFor="host-name">Name</label>
+        <input
+          {...noAutoAssist}
+          id="host-name"
+          value={c.name}
+          placeholder={c.host.trim() || "Optional, the address is used otherwise"}
+          onChange={(e) => patch({ name: e.target.value })}
+        />
+      </div>
+
+      <div className="form-row">
+        <label>Sign in with</label>
+        {/* "Automatic" is the stored "password" method under a truthful name:
+            it adds no -i, so ssh tries the agent, ~/.ssh/config and its
+            default keys, and asks for a password only if all of those fail.
+            Renaming the label needs no schema change. */}
+        <div className="form-inline">
+          <label className="form-inline">
+            <input
+              type="radio"
+              checked={c.authMethod === "password"}
+              onChange={() => patch({ authMethod: "password" })}
+            />
+            Automatic
+          </label>
+          <label className="form-inline">
+            <input
+              type="radio"
+              checked={c.authMethod === "key"}
+              onChange={() => patch({ authMethod: "key" })}
+            />
+            Key file
+          </label>
+        </div>
+        {c.authMethod === "password" ? (
+          <span className="hint">
+            ssh-agent, ~/.ssh/config or a password prompt in the terminal, as
+            plain ssh would.
+          </span>
+        ) : (
+          <input
+            {...noAutoAssist}
+            readOnly
+            aria-label="Private key file"
+            value={c.keyPath ?? ""}
+            placeholder="Choose a private key file"
+            style={{ cursor: "pointer" }}
+            onClick={async () => {
+              const path = await openFileDialog({
+                multiple: false,
+                title: "Select private key",
+              });
+              if (typeof path === "string") patch({ keyPath: path });
+            }}
+          />
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="form-disclosure"
+        aria-expanded={organizing}
+        onClick={() => setOrganizing(!organizing)}
+      >
+        <span className="folder-caret">{organizing ? "▾" : "▸"}</span>
+        Organize
+        {!organizing && <span className="hint">{organizeSummary}</span>}
+      </button>
+
+      {organizing && (
+        <>
           <div className="form-row">
             <label>Folder</label>
             {/* Picking from what exists prevents the near-miss folders ("Prod"
@@ -115,88 +280,23 @@ export function ConnectionDialog({ connection, onClose }: Props) {
               />
             )}
           </div>
-        </div>
-        <div className="form-row">
-          <label>Tags</label>
-          <TagsField
-            colored
-            value={c.tags}
-            onChange={(tags) => patch({ tags })}
-            placeholder="Pick a tag, or type a new one"
-          />
-        </div>
-      </div>
-
-      <div className="form-section">
-        <div className="form-section-title">Connection</div>
-        <div className="form-grid">
           <div className="form-row">
-            <label>Host *</label>
-            <input {...noAutoAssist} value={c.host} onChange={(e) => patch({ host: e.target.value })} />
-          </div>
-          <div className="form-row">
-            <label>Port</label>
-            <input
-              {...noAutoAssist}
-              type="number"
-              value={c.port}
-              onChange={(e) => patch({ port: Number(e.target.value) || 22 })}
+            <label>Tags</label>
+            <TagsField
+              colored
+              value={c.tags}
+              onChange={(tags) => patch({ tags })}
+              placeholder="Pick a tag, or type a new one"
             />
           </div>
-        </div>
-        <div className="form-row">
-          <label>Username *</label>
-          <input {...noAutoAssist} value={c.username} onChange={(e) => patch({ username: e.target.value })} />
-        </div>
+        </>
+      )}
 
-        <div className="form-row">
-          <label>Authentication</label>
-          <div className="form-inline">
-            <label className="form-inline">
-              <input
-                type="radio"
-                checked={c.authMethod === "password"}
-                onChange={() => patch({ authMethod: "password" })}
-              />
-              Password
-            </label>
-            <label className="form-inline">
-              <input
-                type="radio"
-                checked={c.authMethod === "key"}
-                onChange={() => patch({ authMethod: "key" })}
-              />
-              SSH key
-            </label>
-          </div>
+      {error && (
+        <div className="form-error" role="alert">
+          {error}
         </div>
-
-        {c.authMethod === "password" && (
-          <span className="hint">
-            OpenSSH prompts for the password in the terminal.
-          </span>
-        )}
-
-        {c.authMethod === "key" && (
-          <div className="form-row">
-            <label>Private key file</label>
-            <input
-              {...noAutoAssist}
-              readOnly
-              value={c.keyPath ?? ""}
-              placeholder="Leave empty to use ~/.ssh/config"
-              style={{ cursor: "pointer" }}
-              onClick={async () => {
-                const path = await openFileDialog({
-                  multiple: false,
-                  title: "Select private key",
-                });
-                if (typeof path === "string") patch({ keyPath: path });
-              }}
-            />
-          </div>
-        )}
-      </div>
+      )}
     </Modal>
   );
 }

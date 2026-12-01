@@ -6,17 +6,24 @@ interface Props {
   children: ReactNode;
   footer?: ReactNode;
   width?: number;
+  /**
+   * Docked to the right edge at full height, over a lighter scrim, so what is
+   * behind it stays readable. For editors of something listed in the sidebar,
+   * where seeing the list is part of filling the form in.
+   */
+  side?: boolean;
 }
 
-export function Modal({ title, onClose, children, footer, width }: Props) {
+export function Modal({ title, onClose, children, footer, width, side }: Props) {
+  const sizing = width ? (side ? { width } : { minWidth: width }) : undefined;
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop${side ? " side" : ""}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal" style={width ? { minWidth: width } : undefined}>
+      <div className={`modal${side ? " side" : ""}`} style={sizing}>
         <div className="modal-header">
           <span>{title}</span>
           <button onClick={onClose} aria-label="Close">✕</button>
