@@ -1,4 +1,4 @@
-import type { Connection } from "./types";
+import type { Connection, PortForward } from "./types";
 
 /**
  * How a host is shown wherever it is listed: the sidebar and the home screen
@@ -55,4 +55,14 @@ export function jumpPath(c: Connection, all: Connection[]): string[] {
 export function hostLine(c: Connection, all: Connection[]) {
   const via = jumpPath(c, all);
   return via.length ? `${hostAddress(c)} via ${via.join(" › ")}` : hostAddress(c);
+}
+
+/**
+ * One forwarding rule in a line, from the side the user starts at:
+ * "L 5432 → db.internal:5432" is localhost:5432 reaching db.internal:5432 as
+ * the server sees it; "R" the other way round; "D" a SOCKS proxy.
+ */
+export function forwardLabel(f: PortForward) {
+  if (f.kind === "dynamic") return `D ${f.listenPort} (SOCKS)`;
+  return `${f.kind === "local" ? "L" : "R"} ${f.listenPort} → ${f.targetHost}:${f.targetPort}`;
 }

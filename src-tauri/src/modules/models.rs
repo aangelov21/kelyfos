@@ -26,6 +26,10 @@ pub struct Connection {
     /// may have a jump host of its own, which makes a chain.
     #[serde(default)]
     pub jump_host_id: Option<String>,
+    /// Ports carried over the connection (`-L`, `-R`, `-D`), open for as long
+    /// as the session is.
+    #[serde(default)]
+    pub forwards: Vec<PortForward>,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
@@ -37,6 +41,33 @@ pub struct Connection {
 pub enum AuthMethod {
     Password,
     Key,
+}
+
+/// Which way a port goes, as ssh's `-L`, `-R` and `-D` take it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ForwardKind {
+    /// `-L`: a port on this computer reaches the target as the server sees it.
+    Local,
+    /// `-R`: a port on the server reaches the target as this computer sees it.
+    Remote,
+    /// `-D`: a SOCKS proxy on this computer, going out through the server.
+    Dynamic,
+}
+
+/// One forwarding rule. The listening side always binds to its loopback
+/// address (ssh's default): exposing a port to the network is a decision this
+/// form does not offer, and so one a settings file cannot make for you either.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortForward {
+    pub kind: ForwardKind,
+    pub listen_port: u16,
+    /// Unused for `Dynamic`, which has no fixed target.
+    #[serde(default)]
+    pub target_host: String,
+    #[serde(default)]
+    pub target_port: u16,
 }
 
 impl AuthMethod {
@@ -55,6 +86,42 @@ impl AuthMethod {
 }
 
 impl Connection {
+    /// Every forward is a real port and a plain host, and no port is claimed
+    /// twice on the same side: ssh would warn about the second and drop it, and
+    /// the user would never see why one of their forwards does nothing.
+    pub fn check_forwards(&self) -> Result<(), String> {
+        let mut here: Vec<u16> = Vec::new();
+        let mut there: Vec<u16> = Vec::new();
+        for f in &self.forwards {
+            if f.listen_port == 0 {
+                return Err("Each forward needs a port to listen on (1 to 65535).".into());
+            }
+            if f.kind != ForwardKind::Dynamic {
+                if f.target_host.is_empty() || f.target_port == 0 {
+                    return Err(format!(
+                        "The forward on port {} needs a destination host and port.",
+                        f.listen_port
+                    ));
+                }
+                check_field(
+                    "forward destination",
+                    &f.target_host,
+                    is_host_char,
+                    "letters, digits, dots, hyphens, underscores and colons",
+                )?;
+            }
+            let (side, taken) = match f.kind {
+                ForwardKind::Remote => ("on the server", &mut there),
+                _ => ("on this computer", &mut here),
+            };
+            if taken.contains(&f.listen_port) {
+                return Err(format!("Port {} is forwarded twice {side}.", f.listen_port));
+            }
+            taken.push(f.listen_port);
+        }
+        Ok(())
+    }
+
     /// The key path only matters when it is going to be typed; a password
     /// connection keeps whatever path it had but never uses it.
     pub fn check_ssh_target(&self) -> Result<(), String> {
@@ -412,6 +479,7 @@ mod tests {
             auth_method: AuthMethod::Password,
             key_path: Some("/k/id;calc".into()),
             jump_host_id: None,
+            forwards: vec![],
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -426,5 +494,80 @@ mod tests {
     fn never_echoes_control_characters() {
         let err = check_ssh_target("root", "a\x1b[31mb", None).unwrap_err();
         assert!(!err.contains('\x1b'), "{err:?}");
+    }
+
+    fn with_forwards(forwards: Vec<PortForward>) -> Connection {
+        Connection {
+            id: String::new(),
+            name: "t".into(),
+            host: "example.com".into(),
+            port: 22,
+            username: "root".into(),
+            description: String::new(),
+            icon: String::new(),
+            color: String::new(),
+            tags: vec![],
+            folder: String::new(),
+            auth_method: AuthMethod::Password,
+            key_path: None,
+            jump_host_id: None,
+            forwards,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn fwd(kind: ForwardKind, listen: u16, host: &str, port: u16) -> PortForward {
+        PortForward {
+            kind,
+            listen_port: listen,
+            target_host: host.into(),
+            target_port: port,
+        }
+    }
+
+    #[test]
+    fn accepts_ordinary_forwards() {
+        let c = with_forwards(vec![
+            fwd(ForwardKind::Local, 5432, "db.internal", 5432),
+            fwd(ForwardKind::Remote, 8080, "localhost", 3000),
+            fwd(ForwardKind::Dynamic, 1080, "", 0),
+            // The same number on the other side is a different port.
+            fwd(ForwardKind::Remote, 5432, "localhost", 5432),
+        ]);
+        assert_eq!(c.check_forwards(), Ok(()));
+    }
+
+    #[test]
+    fn refuses_incomplete_forwards() {
+        let no_port = with_forwards(vec![fwd(ForwardKind::Local, 0, "db", 5432)]);
+        assert!(no_port.check_forwards().is_err());
+        let no_target = with_forwards(vec![fwd(ForwardKind::Local, 5432, "", 5432)]);
+        assert!(no_target.check_forwards().unwrap_err().contains("destination"));
+        let no_target_port = with_forwards(vec![fwd(ForwardKind::Remote, 80, "web", 0)]);
+        assert!(no_target_port.check_forwards().is_err());
+    }
+
+    /// Local and dynamic both listen on this computer, so they share ports.
+    #[test]
+    fn refuses_a_port_claimed_twice_on_one_side() {
+        let c = with_forwards(vec![
+            fwd(ForwardKind::Local, 8080, "a", 80),
+            fwd(ForwardKind::Dynamic, 8080, "", 0),
+        ]);
+        assert_eq!(
+            c.check_forwards().unwrap_err(),
+            "Port 8080 is forwarded twice on this computer."
+        );
+    }
+
+    /// The destination ends up inside ssh's own spec, so it is held to the
+    /// host rules: nothing that could end the spec or read as an option.
+    #[test]
+    fn refuses_odd_destinations() {
+        for host in ["-oProxyCommand=x", "db internal", "db;rm", "a/b"] {
+            let c = with_forwards(vec![fwd(ForwardKind::Local, 9000, host, 80)]);
+            assert!(c.check_forwards().is_err(), "accepted {host:?}");
+        }
     }
 }

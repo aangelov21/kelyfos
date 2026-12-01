@@ -1611,6 +1611,65 @@ button.btn:disabled:hover {
 
 /* In the body, not the footer: a side panel's footer has no room left beside
    three buttons, and the message belongs next to the fields anyway. */
+/* Port forwarding rules: one line each, sized for the 420px side panel.
+   Kind, listen port, then destination host and port, then remove. A SOCKS
+   rule has no destination, and its note takes those three columns. */
+.forward-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forward-row {
+  display: grid;
+  grid-template-columns: 80px 60px auto minmax(0, 1fr) 60px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.forward-row input {
+  min-width: 0;
+}
+
+/* Five digits have to fit in 64px. The spin buttons took a third of that and
+   cut the last digit off, and stepping a port number by one is never what
+   anyone wants anyway. */
+.forward-row input[type="number"] {
+  padding-left: 8px;
+  padding-right: 6px;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.forward-row input[type="number"]::-webkit-inner-spin-button,
+.forward-row input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.forward-row .forward-socks {
+  grid-column: 3 / 6;
+}
+
+.forward-arrow {
+  color: var(--text-muted);
+}
+
+/* The remove button gives its width to the destination host. */
+.forward-row > .btn {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.forward-list > .btn {
+  align-self: flex-start;
+}
+
+/* In the import preview: a host that opens ports when it connects. */
+.preview-forwards {
+  color: var(--status-pending);
+}
+
 .form-error {
   color: var(--status-error);
   font-size: 12.5px;
