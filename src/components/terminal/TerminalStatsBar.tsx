@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ipc } from "../../lib/ipc";
 import { STAT_PILLS } from "../../lib/statsPills";
 import type { SessionStats } from "../../lib/types";
@@ -9,6 +9,37 @@ import { useSettingsStore } from "../../stores/settings";
 /** How often the numbers are re-read. The backend parses only the bytes added
  *  since the last call, so this stays cheap on a megabyte-scale transcript. */
 const POLL_MS = 5000;
+
+/**
+ * Whether the element is on screen: in the selected tab of the open workspace,
+ * with the window itself not hidden or minimised. An unselected tab, and every
+ * terminal of a workspace in the background, is display:none, which an
+ * IntersectionObserver reports as not intersecting.
+ *
+ * Polling only while this is true is the point. Each poll is a `pty_cwd` (a
+ * process spawn on macOS) and a `git` run, and the bar was polling in every
+ * terminal: twenty tabs meant some forty processes every five seconds for a
+ * strip that is visible in one of them.
+ */
+function useOnScreen(ref: React.RefObject<HTMLElement | null>) {
+  const [intersecting, setIntersecting] = useState(false);
+  const [pageVisible, setPageVisible] = useState(!document.hidden);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setIntersecting(entry.isIntersecting)
+    );
+    observer.observe(el);
+    const onVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [ref]);
+  return intersecting && pageVisible;
+}
 
 interface Props {
   terminalId: string;
@@ -57,6 +88,11 @@ export function TerminalStatsBar({ terminalId }: Props) {
   // The strip overflows sideways once enough pills are on; the wheel scrolls it
   // the same way it scrolls the tab bar.
   const wheelRef = useHorizontalWheelScroll<HTMLDivElement>();
+  // Rendered whatever the bar shows, so there is always something to observe:
+  // the bar itself is absent until it has a value, and it would never get one
+  // if polling waited for it to appear.
+  const probeRef = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(probeRef);
   // Elapsed time has to move between polls, or a session clock would visibly
   // jump five seconds at a time.
   const [now, setNow] = useState(() => Date.now());
@@ -87,20 +123,23 @@ export function TerminalStatsBar({ terminalId }: Props) {
     setStats(null);
   }, [terminalId, agentCwd, transcriptPath, present]);
 
+  // Coming back on screen refreshes at once, so a tab that was in the
+  // background shows current values rather than ones up to five seconds old.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !onScreen) return;
     refresh();
     const id = setInterval(refresh, POLL_MS);
     return () => clearInterval(id);
-  }, [refresh, enabled]);
+  }, [refresh, enabled, onScreen]);
 
   useEffect(() => {
-    if (!enabled || !stats?.startedAt) return;
+    if (!enabled || !onScreen || !stats?.startedAt) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [stats?.startedAt, enabled]);
+  }, [stats?.startedAt, enabled, onScreen]);
 
-  if (!enabled) return null;
+  const probe = <div ref={probeRef} className="stats-probe" aria-hidden />;
+  if (!enabled) return probe;
 
   const values: Record<string, PillValue> = {};
 
@@ -229,7 +268,7 @@ export function TerminalStatsBar({ terminalId }: Props) {
   const visible = STAT_PILLS.filter(
     (p) => chosen.includes(p.key) && values[p.key]
   );
-  if (visible.length === 0) return null;
+  if (visible.length === 0) return probe;
 
   const copy = (key: string, text: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
@@ -238,6 +277,8 @@ export function TerminalStatsBar({ terminalId }: Props) {
   };
 
   return (
+    <>
+    {probe}
     <div className="stats-bar" ref={wheelRef}>
       {visible.map((pill) => {
         const v = values[pill.key];
@@ -256,5 +297,6 @@ export function TerminalStatsBar({ terminalId }: Props) {
         );
       })}
     </div>
+    </>
   );
 }

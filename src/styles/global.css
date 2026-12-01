@@ -2265,6 +2265,13 @@ button.switch.on .switch-knob {
 /* Facts about the session, above the terminal. Scrolls sideways rather than
    wrapping: a second row would push the terminal down every time a number
    grew a digit. */
+/* Zero-height marker the stats bar watches to know whether its terminal is on
+   screen (see useOnScreen). Takes no room and never shows. */
+.stats-probe {
+  height: 0;
+  flex: none;
+}
+
 .stats-bar {
   display: flex;
   align-items: center;
