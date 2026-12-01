@@ -201,6 +201,14 @@ pub fn default_shell() -> String {
     std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".into())
 }
 
+/// What a terminal with no shell set will run, for the settings label. The user
+/// should see the actual default (cmd.exe on most Windows machines) rather than
+/// a description of how it is chosen, which named `$SHELL` on Windows too.
+#[tauri::command]
+pub fn shell_default() -> String {
+    default_shell()
+}
+
 /// Shells available on this machine, for the settings dropdown. The login shell
 /// is always first so the UI can present it as the default.
 #[tauri::command]
