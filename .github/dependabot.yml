@@ -1,0 +1,14 @@
+# The release workflow pins every action to a commit SHA (see the comment in
+# workflows/release.yml). Pins do not update themselves, so Dependabot proposes
+# new ones weekly as pull requests, each one a diff that can be read before it
+# is trusted with the signing key. Grouped so a week's bumps are one PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
