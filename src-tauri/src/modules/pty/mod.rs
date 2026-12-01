@@ -132,6 +132,9 @@ pub struct SessionHandle {
     master: Arc<Mutex<Box<dyn portable_pty::MasterPty + Send>>>,
     /// The shell's own pid, so agent detection can walk its descendants.
     pub shell_pid: Option<u32>,
+    /// The session is `ssh` itself, not a local shell. Nothing local can run
+    /// under it, so the Claude presence scan has nothing to look for there.
+    pub is_ssh: bool,
     /// Whether the fallback busy poller should watch this session. Read by the
     /// Windows poller, which is app-global and so has to be told; the unix
     /// poller is per-session and captures the answer when it is spawned.
@@ -425,6 +428,7 @@ pub async fn pty_open(
                 resize: resize.clone(),
                 master: master.clone(),
                 shell_pid,
+                is_ssh: connection_id.is_some(),
                 poll_busy,
                 instance,
                 flow: flow.clone(),
