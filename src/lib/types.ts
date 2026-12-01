@@ -16,6 +16,8 @@ export interface Connection {
   authMethod: AuthMethod;
   /** Path to a private key, passed to `ssh -i`. */
   keyPath: string | null;
+  /** Another saved host to connect through (`ssh -J`); null connects directly. */
+  jumpHostId: string | null;
   createdAt: string;
   updatedAt: string;
 }

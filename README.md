@@ -157,10 +157,14 @@ version and a `fn(&Transaction)` written defensively (`has_column` before
 `ALTER TABLE`), and add a test — there is a `TempDir` helper and a
 `seed_baseline` fixture.
 
-`MIGRATIONS` is currently empty and version 0 is the baseline. Three steps
-accumulated before the first release and were collapsed into `SCHEMA`, which was
-safe only because nothing had shipped and no database recorded having run them.
-That window is now closed.
+Version 0 is the baseline the first release shipped with. Three steps
+accumulated before that release and were collapsed into `SCHEMA`, which was safe
+only because nothing had shipped and no database recorded having run them. That
+window is closed: every change since is a step.
+
+| Version | Step |
+| --- | --- |
+| 1 | `connections.jump_host_id`: the saved host a connection goes through (`ssh -J`), cleared by `ON DELETE SET NULL` when that host is deleted |
 
 ## Updates
 

@@ -52,6 +52,7 @@ fn row_to_connection(row: &rusqlite::Row) -> rusqlite::Result<Connection> {
         folder: row.get("folder")?,
         auth_method: AuthMethod::from_str(&row.get::<_, String>("auth_method")?),
         key_path: row.get("key_path")?,
+        jump_host_id: row.get("jump_host_id")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
@@ -71,6 +72,59 @@ pub fn get_connection(db: &Db, id: &str) -> Result<Connection, String> {
     let conn = db.0.lock().unwrap();
     conn.query_row("SELECT * FROM connections WHERE id = ?1", params![id], row_to_connection)
         .map_err(|e| e.to_string())
+}
+
+/// The hosts a connection is reached through, outermost first: the order
+/// `ssh -J a,b` takes them in. Empty for a host that connects directly.
+pub fn jump_chain(db: &Db, connection: &Connection) -> Result<Vec<Connection>, String> {
+    let mut chain: Vec<Connection> = Vec::new();
+    let mut next = connection.jump_host_id.clone();
+    while let Some(id) = next {
+        if id == connection.id || chain.iter().any(|c| c.id == id) {
+            return Err(format!(
+                "The jump hosts of \"{}\" loop back on themselves. Edit the host to fix it.",
+                connection.name
+            ));
+        }
+        if chain.len() == MAX_JUMPS {
+            return Err(format!("More than {MAX_JUMPS} jump hosts in a row are not supported."));
+        }
+        let hop = get_connection(db, &id)
+            .map_err(|_| format!("The jump host of \"{}\" no longer exists.", connection.name))?;
+        next = hop.jump_host_id.clone();
+        chain.push(hop);
+    }
+    chain.reverse();
+    Ok(chain)
+}
+
+/// A jump host has to be another saved host, and following its own jump hosts
+/// must never lead back here: ssh would be asked to reach a host through
+/// itself. Checked on save so the dialog can say so, and again by
+/// `jump_chain` on open for rows that never went through this.
+fn check_jump_host(conn: &rusqlite::Connection, id: &str, jump: &str) -> Result<(), String> {
+    if jump == id {
+        return Err("A host cannot be its own jump host.".into());
+    }
+    let mut next = Some(jump.to_string());
+    let mut hops = 0;
+    while let Some(current) = next {
+        if current == id {
+            return Err("That jump host already connects through this one, which would make a loop.".into());
+        }
+        hops += 1;
+        if hops > MAX_JUMPS {
+            return Err(format!("More than {MAX_JUMPS} jump hosts in a row are not supported."));
+        }
+        next = conn
+            .query_row(
+                "SELECT jump_host_id FROM connections WHERE id = ?1",
+                params![current],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .map_err(|_| "The jump host no longer exists.".to_string())?;
+    }
+    Ok(())
 }
 
 // ---------- Connections ----------
@@ -99,11 +153,16 @@ pub fn connections_save(db: tauri::State<Db>, mut connection: Connection) -> Res
         *path = path.trim().to_string();
     }
     connection.check_ssh_target()?;
+    // The dialog sends "" for "connect directly".
+    connection.jump_host_id = connection.jump_host_id.take().filter(|j| !j.is_empty());
 
     let conn = db.0.lock().unwrap();
     if connection.id.is_empty() {
         connection.id = uuid::Uuid::new_v4().to_string();
         connection.created_at = now();
+    }
+    if let Some(jump) = &connection.jump_host_id {
+        check_jump_host(&conn, &connection.id, jump)?;
     }
     connection.updated_at = now();
     if connection.created_at.is_empty() {
@@ -112,11 +171,12 @@ pub fn connections_save(db: tauri::State<Db>, mut connection: Connection) -> Res
     conn.execute(
         r#"INSERT INTO connections
             (id, name, host, port, username, description, icon, color, tags, folder,
-             auth_method, key_path, created_at, updated_at)
-           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+             auth_method, key_path, created_at, updated_at, jump_host_id)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
            ON CONFLICT(id) DO UPDATE SET
              name=?2, host=?3, port=?4, username=?5, description=?6, icon=?7, color=?8,
-             tags=?9, folder=?10, auth_method=?11, key_path=?12, updated_at=?14"#,
+             tags=?9, folder=?10, auth_method=?11, key_path=?12, updated_at=?14,
+             jump_host_id=?15"#,
         params![
             connection.id,
             connection.name,
@@ -132,6 +192,7 @@ pub fn connections_save(db: tauri::State<Db>, mut connection: Connection) -> Res
             connection.key_path,
             connection.created_at,
             connection.updated_at,
+            connection.jump_host_id,
         ],
     )
     .map_err(|e| e.to_string())?;

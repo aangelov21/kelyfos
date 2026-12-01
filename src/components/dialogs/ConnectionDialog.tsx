@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { parseAddress } from "../../lib/address";
+import { hostAddress } from "../../lib/hosts";
 import type { Connection } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
 import { openConnectionTerminal } from "../../lib/openConnection";
@@ -42,6 +43,26 @@ export function ConnectionDialog({ connection, onClose }: Props) {
   const [organizing, setOrganizing] = useState(
     Boolean(connection?.folder || connection?.tags.length)
   );
+
+  // Hosts this one may go through: every other saved host, except those that
+  // already go through this one somewhere along their own chain, which would
+  // make a loop. The backend refuses a loop too; leaving it out of the list
+  // means it is never offered.
+  const jumpCandidates = useMemo(() => {
+    const reachesThis = (start: Connection) => {
+      const seen = new Set<string>();
+      let next = start.jumpHostId;
+      while (next && !seen.has(next)) {
+        if (next === c.id) return true;
+        seen.add(next);
+        next = connections.find((x) => x.id === next)?.jumpHostId ?? null;
+      }
+      return false;
+    };
+    return connections
+      .filter((h) => h.id !== c.id && !(c.id && reachesThis(h)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [connections, c.id]);
 
   const folders = useMemo(() => {
     const names = new Set(connections.map((x) => x.folder).filter(Boolean));
@@ -220,6 +241,23 @@ export function ConnectionDialog({ connection, onClose }: Props) {
             }}
           />
         )}
+      </div>
+
+      <div className="form-row">
+        <label>Connect through</label>
+        <Select
+          value={c.jumpHostId ?? ""}
+          onChange={(jumpHostId) => patch({ jumpHostId: jumpHostId || null })}
+          options={[
+            { value: "", label: "Directly" },
+            ...jumpCandidates.map((h) => ({ value: h.id, label: `${h.name} (${hostAddress(h)})` })),
+          ]}
+        />
+        <span className="hint">
+          {c.jumpHostId
+            ? "ssh -J: the jump host signs in with your agent or ~/.ssh/config. Its own key file setting is not used for the hop."
+            : "A bastion or jump host in front of this server, from your saved hosts."}
+        </span>
       </div>
 
       <button
