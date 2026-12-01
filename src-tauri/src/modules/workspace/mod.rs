@@ -140,6 +140,43 @@ pub struct ImportResult {
     pub workspace: Workspace,
 }
 
+/// Point an imported layout's tabs at the terminals created for them.
+///
+/// Only a tab node's own `id` is a terminal id. Rows and tabsets carry ids of
+/// their own, and a tab name or anything else that happens to contain an old
+/// id must stay as it is. The previous text replace over the serialised layout
+/// could not tell these apart: an id that was a prefix of another, or empty,
+/// rewrote the wrong strings, the result failed to parse, and the workspace
+/// silently came in with no layout at all.
+///
+/// A tab whose terminal is not in the export keeps its old id; the frontend
+/// prunes tabs that name no terminal, as it does for a deleted one.
+fn remap_tab_ids(
+    node: &mut serde_json::Value,
+    new_ids: &std::collections::HashMap<String, String>,
+) {
+    match node {
+        serde_json::Value::Object(map) => {
+            if map.get("type").and_then(|t| t.as_str()) == Some("tab") {
+                if let Some(serde_json::Value::String(id)) = map.get_mut("id") {
+                    if let Some(new_id) = new_ids.get(id.as_str()) {
+                        *id = new_id.clone();
+                    }
+                }
+            }
+            for child in map.values_mut() {
+                remap_tab_ids(child, new_ids);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items {
+                remap_tab_ids(child, new_ids);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[tauri::command]
 pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<ImportResult, String> {
     let parsed: serde_json::Value =
@@ -183,7 +220,9 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
         )?;
     }
 
-    let mut layout_json = serde_json::to_string(&exported.layout).unwrap_or_default();
+    let mut layout = exported.layout;
+    // Old terminal id → the id of the terminal created for it.
+    let mut new_ids = std::collections::HashMap::new();
 
     for et in exported.terminals {
         let connection_id = match &et.connection {
@@ -235,8 +274,11 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
             },
         )?;
 
-        // Remap the old terminal id inside the layout JSON to the new one.
-        layout_json = layout_json.replace(&et.id, &terminal.id);
+        // An empty id names no tab, and must not be mapped: as a text replace
+        // it matched between every character of the layout.
+        if !et.id.is_empty() {
+            new_ids.insert(et.id.clone(), terminal.id.clone());
+        }
 
         for (k, v) in et.variables {
             storage::variables_set(
@@ -252,8 +294,9 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
         }
     }
 
+    remap_tab_ids(&mut layout, &new_ids);
     let mut workspace = workspace;
-    workspace.layout = serde_json::from_str(&layout_json).unwrap_or(serde_json::Value::Null);
+    workspace.layout = layout;
     let workspace = storage::workspaces_save(db.clone(), workspace)?;
 
     Ok(ImportResult { workspace })
@@ -265,4 +308,61 @@ pub fn workspace_duplicate(db: tauri::State<Db>, id: String) -> Result<Workspace
     let mut result = workspace_import(db.clone(), exported)?;
     result.workspace.name = format!("{} (copy)", result.workspace.name);
     storage::workspaces_save(db, result.workspace)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::collections::HashMap;
+
+    fn ids(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+    }
+
+    fn layout() -> serde_json::Value {
+        json!({
+            "global": {},
+            "layout": {
+                "type": "row",
+                "id": "t1",
+                "children": [{
+                    "type": "tabset",
+                    "id": "#tabset",
+                    "children": [
+                        { "type": "tab", "id": "t1", "name": "t1 logs", "component": "terminal" },
+                        { "type": "tab", "id": "t10", "name": "other", "component": "terminal" }
+                    ]
+                }]
+            }
+        })
+    }
+
+    #[test]
+    fn remaps_only_tab_ids() {
+        let mut l = layout();
+        remap_tab_ids(&mut l, &ids(&[("t1", "new-1"), ("t10", "new-10")]));
+        let tabs = &l["layout"]["children"][0]["children"];
+        assert_eq!(tabs[0]["id"], "new-1");
+        assert_eq!(tabs[1]["id"], "new-10", "a prefix of another id must not leak into it");
+        assert_eq!(tabs[0]["name"], "t1 logs", "names are not ids");
+        assert_eq!(l["layout"]["id"], "t1", "a row's id is not a terminal's");
+        assert_eq!(l["layout"]["children"][0]["id"], "#tabset");
+    }
+
+    /// The case that used to wipe the layout: a text replace of "" matches
+    /// between every character.
+    #[test]
+    fn an_unmapped_layout_is_left_as_it_was() {
+        let mut l = layout();
+        remap_tab_ids(&mut l, &HashMap::new());
+        assert_eq!(l, layout());
+    }
+
+    #[test]
+    fn tabs_without_a_terminal_keep_their_id() {
+        let mut l = layout();
+        remap_tab_ids(&mut l, &ids(&[("t1", "new-1")]));
+        assert_eq!(l["layout"]["children"][0]["children"][1]["id"], "t10");
+    }
 }
