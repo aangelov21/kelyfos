@@ -1250,6 +1250,63 @@ button.btn:disabled:hover {
   letter-spacing: 0;
 }
 
+/* ---------- Import preview ---------- */
+
+.preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The commands are the part of a settings file that acts, so they are the
+   part set apart. */
+.preview-section.warn {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--status-pending) 45%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--status-pending) 7%, transparent);
+}
+
+.preview-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.preview-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.preview-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Verbatim, wrapped rather than cut: a command shown with its end hidden is
+   exactly how something would slip past. */
+.preview-command {
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--bg);
+  font-family: var(--terminal-font, ui-monospace, monospace);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.preview-error {
+  color: var(--status-error);
+  font-size: 12.5px;
+}
+
 /* ---------- Context menu ---------- */
 
 .context-menu {

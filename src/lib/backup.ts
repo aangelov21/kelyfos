@@ -1,7 +1,7 @@
 import { ipc } from "./ipc";
 import type { TagColorMap } from "./tags";
 import type { AppTheme } from "./themes";
-import type { Connection, Preset, Variable } from "./types";
+import type { Connection, Preset, StartupTask, Variable } from "./types";
 
 const BACKUP_TYPE = "kelyfos-backup";
 const BACKUP_VERSION = 1;
@@ -54,21 +54,115 @@ export async function exportAll(): Promise<string> {
   return JSON.stringify(bundle, null, 2);
 }
 
-/**
- * Restore a backup additively: settings and custom themes are merged, while
- * connections, global variables and workspaces are recreated as new entries
- * (re-importing your own backup therefore duplicates them rather than wiping
- * what you have).
- */
-export async function importAll(jsonText: string): Promise<void> {
-  const bundle = JSON.parse(jsonText) as Partial<Backup>;
-  if (bundle.type !== BACKUP_TYPE) {
+export type ParsedBackup = Partial<Backup>;
+
+/** Read and check a backup file, without importing anything. */
+export function parseBackup(jsonText: string): ParsedBackup {
+  let bundle: ParsedBackup;
+  try {
+    bundle = JSON.parse(jsonText) as ParsedBackup;
+  } catch {
+    throw new Error("This file is not valid JSON.");
+  }
+  if (bundle?.type !== BACKUP_TYPE) {
     throw new Error("Not a Kelyfos backup file.");
   }
   if ((bundle.version ?? 0) > BACKUP_VERSION) {
     throw new Error(`Unsupported backup version: ${bundle.version}`);
   }
+  return bundle;
+}
 
+/** A command a backup would have typed into a terminal, and where. */
+export interface PreviewCommand {
+  where: string;
+  command: string;
+}
+
+export interface BackupPreview {
+  hosts: { name: string; address: string; keyPath: string | null }[];
+  /** Every startup command, in the order it would run. */
+  commands: PreviewCommand[];
+  workspaces: number;
+  presets: number;
+  variables: number;
+  /** Which settings groups the file would overwrite or merge. */
+  settings: string[];
+}
+
+interface ExportedTerminalLike {
+  title?: string;
+  startupTasks?: StartupTask[];
+  connection?: { name?: string; host?: string; port?: number; username?: string; keyPath?: string | null } | null;
+}
+
+const commandsOf = (tasks: StartupTask[] | undefined) =>
+  (tasks ?? []).flatMap((t) => (t.type === "command" ? [t.value] : []));
+
+/**
+ * What importing this backup would bring in, for the user to read first.
+ *
+ * A backup is not just settings. Its presets and its workspaces' terminals
+ * carry startup commands, which are typed into a shell the moment such a
+ * terminal opens, and its hosts are where those terminals connect. A file
+ * someone sent as "my setup" is therefore a script, and it is shown as one:
+ * every command, verbatim, with where it would run.
+ */
+export function previewBackup(bundle: ParsedBackup): BackupPreview {
+  const hosts: BackupPreview["hosts"] = [];
+  const commands: PreviewCommand[] = [];
+  const addHost = (c: ExportedTerminalLike["connection"]) => {
+    if (!c?.host) return;
+    const address = `${c.username ?? ""}@${c.host}${c.port && c.port !== 22 ? `:${c.port}` : ""}`;
+    if (hosts.some((h) => h.address === address)) return;
+    hosts.push({ name: c.name || c.host, address, keyPath: c.keyPath || null });
+  };
+
+  for (const c of bundle.connections ?? []) addHost(c);
+
+  for (const { preset } of bundle.presets ?? []) {
+    for (const command of commandsOf(preset?.startupTasks)) {
+      commands.push({ where: `Preset "${preset.name}"`, command });
+    }
+  }
+
+  for (const entry of bundle.workspaces ?? []) {
+    const ws = (entry as { workspace?: { name?: string; terminals?: ExportedTerminalLike[] } })
+      ?.workspace;
+    for (const t of ws?.terminals ?? []) {
+      addHost(t.connection);
+      for (const command of commandsOf(t.startupTasks)) {
+        commands.push({ where: `${ws?.name ?? "Workspace"} › ${t.title ?? "terminal"}`, command });
+      }
+    }
+  }
+
+  const s = bundle.settings ?? {};
+  const settings = [
+    s.ui && "appearance",
+    s.terminal && "terminal settings",
+    Array.isArray(s.customThemes) && s.customThemes.length > 0 && "themes",
+    s.tagColors && "tag colours",
+  ].filter((x): x is string => Boolean(x));
+
+  return {
+    hosts,
+    commands,
+    workspaces: bundle.workspaces?.length ?? 0,
+    presets: bundle.presets?.length ?? 0,
+    variables: bundle.globalVariables?.length ?? 0,
+    settings,
+  };
+}
+
+/**
+ * Restore a backup additively: settings and custom themes are merged, while
+ * connections, global variables and workspaces are recreated as new entries
+ * (re-importing your own backup therefore duplicates them rather than wiping
+ * what you have). Takes a parsed bundle, so the caller shows `previewBackup`
+ * of the same object and what is imported is exactly what was shown.
+ */
+export async function importAll(bundle: ParsedBackup): Promise<void> {
   const settings = bundle.settings ?? {};
   if (settings.ui) await ipc.settingsSet("ui", settings.ui);
   if (settings.terminal) await ipc.settingsSet("terminal", settings.terminal);
