@@ -62,7 +62,8 @@ fn existing(dir: &Path) -> Vec<PathBuf> {
 ///
 /// There is no UI for this; it runs before an update so there is something to
 /// fall back to. Users back up their own data with the JSON export instead.
-#[tauri::command]
+// Off the main thread: VACUUM INTO copies the whole database.
+#[tauri::command(async)]
 pub fn backup_create(db: tauri::State<Db>, label: Option<String>) -> Result<String, String> {
     let conn = db.0.lock().map_err(|_| "database lock poisoned".to_string())?;
     create_from_conn(&conn, label.as_deref())
