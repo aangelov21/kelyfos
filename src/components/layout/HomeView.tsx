@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { groupByFolder, hostAddress, hostInitial } from "../../lib/hosts";
+import { ipc } from "../../lib/ipc";
 import { goToConnection, openLocalTerminal } from "../../lib/openConnection";
 import { tagColor } from "../../lib/tags";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { QUICK_SEARCH_HINT } from "../common/QuickSearch";
 import { ConnectionDialog } from "../dialogs/ConnectionDialog";
+import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
 
 interface Props {
   onOpenQuickSearch: () => void;
@@ -26,9 +28,22 @@ export function HomeView({ onOpenQuickSearch }: Props) {
   const connections = useConnectionsStore((s) => s.connections);
   const tagColors = useSettingsStore((s) => s.tagColors);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const groups = useMemo(() => groupByFolder(connections), [connections]);
   const firstRun = connections.length === 0;
+
+  // On a first run the ssh config is where the user's servers most likely
+  // already are, so it is looked at up front: with hosts in it, importing
+  // them becomes the first choice. Reading it changes nothing.
+  const [configHosts, setConfigHosts] = useState(0);
+  useEffect(() => {
+    if (!firstRun) return;
+    ipc
+      .sshConfigHosts()
+      .then((scan) => setConfigHosts(scan.found ? scan.hosts.length : 0))
+      .catch(() => setConfigHosts(0));
+  }, [firstRun]);
   // A lone unnamed group needs no heading; it is simply "the hosts".
   const showGroupTitles = groups.length > 1 || groups[0]?.[0] !== "";
 
@@ -54,7 +69,18 @@ export function HomeView({ onOpenQuickSearch }: Props) {
 
         {firstRun ? (
           <div className="home-choices">
-            <button className="home-choice primary" onClick={() => setCreating(true)}>
+            {configHosts > 0 && (
+              <button className="home-choice primary" onClick={() => setImporting(true)}>
+                <strong>Import from ~/.ssh/config</strong>
+                <span>
+                  {configHosts} host{configHosts === 1 ? "" : "s"} found. You pick which.
+                </span>
+              </button>
+            )}
+            <button
+              className={`home-choice${configHosts > 0 ? "" : " primary"}`}
+              onClick={() => setCreating(true)}
+            >
               <strong>＋ New host</strong>
               <span>An address and a username are enough.</span>
             </button>
@@ -71,6 +97,9 @@ export function HomeView({ onOpenQuickSearch }: Props) {
               </button>
               <button className="btn" onClick={() => openLocalTerminal()}>
                 Local terminal
+              </button>
+              <button className="btn" onClick={() => setImporting(true)}>
+                Import ~/.ssh/config
               </button>
             </div>
 
@@ -120,6 +149,7 @@ export function HomeView({ onOpenQuickSearch }: Props) {
       </div>
 
       {creating && <ConnectionDialog connection={null} onClose={() => setCreating(false)} />}
+      {importing && <SshConfigImportDialog onClose={() => setImporting(false)} />}
     </div>
   );
 }

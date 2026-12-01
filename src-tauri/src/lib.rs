@@ -1,6 +1,6 @@
 pub mod modules;
 
-use modules::{agent, backup, fonts, pty, storage, variables, workspace};
+use modules::{agent, backup, fonts, pty, ssh_config, storage, variables, workspace};
 // `Manager` is what brings `get_webview_window` into scope, and the only call
 // is the Windows-only `set_decorations` below — so the import has to carry the
 // same `cfg` or macOS builds warn about it being unused. Dropping it instead of
@@ -91,6 +91,7 @@ pub fn run() {
             storage::connections_list,
             storage::connections_save,
             storage::connections_delete,
+            ssh_config::ssh_config_hosts,
             storage::workspaces_list,
             storage::workspaces_save,
             storage::workspaces_delete,
