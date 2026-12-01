@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Channel } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -283,7 +284,17 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     const search = new SearchAddon();
     term.loadAddon(fit);
     term.loadAddon(search);
-    term.loadAddon(new WebLinksAddon());
+    // Without a handler the addon calls window.open, which in a webview is the
+    // app opening a window of its own on whatever a program printed. Links go
+    // to the system browser through the opener plugin instead, and only web
+    // ones: the addon's pattern is http(s) today, and the check keeps it that
+    // way if the pattern ever widens.
+    term.loadAddon(
+      new WebLinksAddon((event, uri) => {
+        event.preventDefault();
+        if (/^https?:\/\//i.test(uri)) openUrl(uri).catch(() => {});
+      })
+    );
     term.open(hostRef.current);
 
     // The WebGL renderer draws block-element and box-drawing characters itself
