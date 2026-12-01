@@ -7,7 +7,7 @@ import { PRESET_DRAG_TYPE, setDraggedPreset } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
 import { goToConnection, openConnectionTerminal } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
-import { groupByFolder, hostAddress, hostInitial } from "../../lib/hosts";
+import { groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
 import type { Connection, Preset, Workspace } from "../../lib/types";
@@ -312,14 +312,25 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
           danger: true,
           onClick: () => {
             const affected = presets.filter((p) => p.connectionId === c.id);
-            setConfirming({
-              title: "Delete host",
-              message: `Delete host "${c.name}"?`,
-              detail: affected.length
+            // The database clears their reference (ON DELETE SET NULL); said
+            // here so the change in how they connect is not a surprise later.
+            const through = connections.filter((x) => x.jumpHostId === c.id);
+            const details = [
+              affected.length
                 ? `${affected.length} preset(s) built on it are deleted too: ${affected
                     .map((p) => p.name)
                     .join(", ")}.`
-                : undefined,
+                : "",
+              through.length
+                ? `${through.map((x) => x.name).join(", ")} ${
+                    through.length === 1 ? "connects" : "connect"
+                  } through it, and will connect directly instead.`
+                : "",
+            ].filter(Boolean);
+            setConfirming({
+              title: "Delete host",
+              message: `Delete host "${c.name}"?`,
+              detail: details.length ? details.join(" ") : undefined,
               onConfirm: () => removeConnection(c.id),
             });
           },
@@ -543,7 +554,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
                   onContextMenu={(e) => connectionMenu(e, c)}
                   title={[
                     c.name,
-                    hostAddress(c),
+                    hostLine(c, connections),
                     c.tags.length ? c.tags.join(", ") : "",
                     open
                       ? `${HOST_STATE[open.status] ?? "Open"} in ${open.count} tab${open.count > 1 ? "s" : ""}`
@@ -568,7 +579,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
                   </span>
                   <span className="host-text">
                     <span className="item-name">{c.name}</span>
-                    <span className="host-address">{hostAddress(c)}</span>
+                    <span className="host-address">{hostLine(c, connections)}</span>
                   </span>
                   {open && <span className={`status-dot ${open.status}`} />}
                 </div>

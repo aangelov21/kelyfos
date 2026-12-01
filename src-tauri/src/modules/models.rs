@@ -22,6 +22,10 @@ pub struct Connection {
     /// Path to a private key, passed to `ssh -i`.
     #[serde(default)]
     pub key_path: Option<String>,
+    /// Another saved host this one is reached through (`ssh -J`). That host
+    /// may have a jump host of its own, which makes a chain.
+    #[serde(default)]
+    pub jump_host_id: Option<String>,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
@@ -61,6 +65,10 @@ impl Connection {
         check_ssh_target(&self.username, &self.host, key_path)
     }
 }
+
+/// Longest chain of jump hosts accepted. Far past any real network; it exists
+/// so a loop that slipped into the database ends as an error, not a hang.
+pub const MAX_JUMPS: usize = 8;
 
 /// Refuse a username, host or key path that is not plainly one. These fields
 /// become the arguments `ssh` is started with, and they come from the connection dialog, but also from workspace and settings
@@ -403,6 +411,7 @@ mod tests {
             folder: String::new(),
             auth_method: AuthMethod::Password,
             key_path: Some("/k/id;calc".into()),
+            jump_host_id: None,
             created_at: String::new(),
             updated_at: String::new(),
         };
