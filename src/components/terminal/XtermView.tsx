@@ -47,6 +47,9 @@ function fontStack(family: string): string {
  */
 const liveWebgls = new Set<{ current: WebglAddon | null }>();
 
+/** How long a terminal stays hidden before giving its WebGL context back. */
+const WEBGL_RELEASE_MS = 15_000;
+
 function refreshAtlases() {
   for (const ref of liveWebgls) ref.current?.clearTextureAtlas();
 }
@@ -276,7 +279,7 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       lineHeight: s.lineHeight,
       cursorStyle: s.cursorStyle,
       cursorBlink: s.cursorBlink,
-      scrollback: 10000,
+      scrollback: s.scrollback,
       allowProposedApi: true,
       theme: resolveTerminalTheme(theme, s, useSettingsStore.getState().ui.accent),
     });
@@ -305,24 +308,43 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     // drawing shows hairline seams. It also renders faster.
     //
     // Must be loaded after open(): it needs the canvas the terminal creates.
-    let webgl: WebglAddon | null = null;
-    try {
-      webgl = new WebglAddon();
-      // A lost context is not recoverable in place. Dropping the addon falls
-      // back to the DOM renderer, which looks worse but keeps the terminal
-      // working — going blank because a GPU hiccuped would be far worse.
-      webgl.onContextLoss(() => {
-        webgl?.dispose();
-        webgl = null;
-        webglRef.current = null;
-      });
-      term.loadAddon(webgl);
-    } catch {
-      // No WebGL on this machine (a VM, or a locked-down driver). The DOM
-      // renderer is already in place and needs no action.
-      webgl = null;
-    }
-    webglRef.current = webgl;
+    //
+    // Attached while the terminal is on screen, released once it has been
+    // hidden for WEBGL_RELEASE_MS, attached again when it is shown. Chromium
+    // (so WebView2 too) keeps about 16 WebGL contexts and takes the oldest
+    // away from whoever has it beyond that; with one per terminal, the 17th
+    // tab used to cost a visible one its renderer for good. Released, a hidden
+    // terminal falls back to the DOM renderer, which costs nothing while it is
+    // display:none, and only terminals actually on screen hold a context.
+    // `webglBroken` stops the retries on a machine where WebGL fails.
+    let webglBroken = false;
+    const attachWebgl = () => {
+      if (webglRef.current || webglBroken) return;
+      try {
+        const addon = new WebglAddon();
+        // A lost context is not recoverable in place. Dropping the addon falls
+        // back to the DOM renderer, which looks worse but keeps the terminal
+        // working — going blank because a GPU hiccuped would be far worse.
+        addon.onContextLoss(() => {
+          addon.dispose();
+          if (webglRef.current === addon) webglRef.current = null;
+          webglBroken = true;
+        });
+        term.loadAddon(addon);
+        webglRef.current = addon;
+      } catch {
+        // No WebGL on this machine (a VM, or a locked-down driver). The DOM
+        // renderer is already in place and needs no action.
+        webglBroken = true;
+      }
+    };
+    const releaseWebgl = () => {
+      const addon = webglRef.current;
+      if (!addon) return;
+      webglRef.current = null;
+      addon.dispose();
+    };
+    attachWebgl();
     liveWebgls.add(webglRef);
 
     fit.fit();
@@ -475,13 +497,21 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     // frame after the tab is shown again is that tiny grid scaled up, which is
     // the flash of huge letters. Ignore zero-size reports.
     let wasHidden = false;
+    let releaseTimer: number | undefined;
     const observer = new ResizeObserver(() => {
       const el = hostRef.current;
       if (!el) return;
       if (el.clientWidth === 0 || el.clientHeight === 0) {
+        if (!wasHidden) {
+          // Not at once: flicking between two tabs should not rebuild a
+          // renderer on every switch.
+          window.clearTimeout(releaseTimer);
+          releaseTimer = window.setTimeout(releaseWebgl, WEBGL_RELEASE_MS);
+        }
         wasHidden = true;
         return;
       }
+      window.clearTimeout(releaseTimer);
       try {
         fit.fit();
       } catch {
@@ -489,6 +519,9 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       }
       if (wasHidden) {
         wasHidden = false;
+        // After the fit, so the renderer is built at the real size: built while
+        // hidden it would be the 2×1 minimum: the flash of huge letters above.
+        attachWebgl();
         // Coming back into view is the user looking, whether or not they then
         // click into the pane — which they never do for a log they are only
         // keeping an eye on.
@@ -510,6 +543,7 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       ipc.ptyClose(terminalId).catch(() => {});
       term.dispose();
       termRef.current = null;
+      window.clearTimeout(releaseTimer);
       liveWebgls.delete(webglRef);
       webglRef.current = null;
     };
@@ -551,6 +585,9 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     const theme = getTheme(themeId);
     term.options.cursorStyle = terminalSettings.cursorStyle;
     term.options.cursorBlink = terminalSettings.cursorBlink;
+    // Lowering it trims history already kept, which is the point: memory comes
+    // back from the terminals already open, not only from new ones.
+    term.options.scrollback = terminalSettings.scrollback;
     term.options.theme = resolveTerminalTheme(theme, terminalSettings, accent);
 
     // The font options wait for the family to be usable at the new size, so
