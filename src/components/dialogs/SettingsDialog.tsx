@@ -22,7 +22,7 @@ import {
 } from "../../lib/themes";
 import { useConnectionsStore } from "../../stores/connections";
 import { usePresetsStore } from "../../stores/presets";
-import { useSettingsStore } from "../../stores/settings";
+import { MAX_SCROLLBACK, MIN_SCROLLBACK, useSettingsStore } from "../../stores/settings";
 import { useWorkspacesStore } from "../../stores/workspaces";
 import { ColorField } from "../common/ColorField";
 import { Modal } from "../common/Modal";
@@ -111,6 +111,7 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeName, setThemeName] = useState("");
   const [ioMsg, setIoMsg] = useState("");
+  const [scrollbackDraft, setScrollbackDraft] = useState<string | null>(null);
   const [version, setVersion] = useState("");
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
@@ -320,6 +321,33 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             Only text a program left uncolored is touched, and never inside a
             full-screen program such as vim, htop or tmux. Applies immediately,
             to output that arrives from now on.
+          </span>
+        </div>
+        <div className="form-row">
+          <label htmlFor="scrollback">Scrollback lines</label>
+          <input
+            {...noAutoAssist}
+            id="scrollback"
+            type="number"
+            min={MIN_SCROLLBACK}
+            max={MAX_SCROLLBACK}
+            step={1000}
+            value={scrollbackDraft ?? terminal.scrollback}
+            // Applied on leaving the field, not per keystroke: the stored value
+            // is clamped, and typing 5000 would otherwise pass through 5 (and
+            // become 500) on the way.
+            onChange={(e) => setScrollbackDraft(e.target.value)}
+            onBlur={() => {
+              if (scrollbackDraft !== null) setTerminal({ scrollback: Number(scrollbackDraft) });
+              setScrollbackDraft(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+          />
+          <span className="hint">
+            History kept per terminal. A full 10,000 lines of a wide pane is around
+            25 MB, so many busy tabs add up; lowering it trims open terminals too.
           </span>
         </div>
       </Section>

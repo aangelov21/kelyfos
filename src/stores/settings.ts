@@ -36,12 +36,27 @@ interface SettingsState {
  * which would leave every terminal blank, so a stray value — typed past the
  * input's min, or left behind by an older build — is pulled back to 1.
  */
+export const MIN_SCROLLBACK = 500;
+export const MAX_SCROLLBACK = 100_000;
+
 function sanitizeTerminal(terminal: TerminalSettings): TerminalSettings {
   const lineHeight = Number(terminal.lineHeight);
-  const fixed =
+  let fixed =
     lineHeight >= 1
       ? terminal
       : { ...terminal, lineHeight: defaultTerminalSettings.lineHeight };
+
+  // Kept within what the settings field offers. Zero would leave no history at
+  // all, and an unbounded value is the memory problem the setting exists for.
+  const scrollback = Math.round(Number(fixed.scrollback));
+  if (!(scrollback >= MIN_SCROLLBACK && scrollback <= MAX_SCROLLBACK)) {
+    fixed = {
+      ...fixed,
+      scrollback: Number.isFinite(scrollback)
+        ? Math.min(MAX_SCROLLBACK, Math.max(MIN_SCROLLBACK, scrollback))
+        : defaultTerminalSettings.scrollback,
+    };
+  }
 
   // Only the 16 ANSI slots are editable. Anything else in a saved palette is a
   // leftover from a build that offered cursor and selection too, and it would
