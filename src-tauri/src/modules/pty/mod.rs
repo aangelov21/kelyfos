@@ -1,19 +1,24 @@
 //! Local PTY session management built on portable-pty.
-//! Each open terminal owns one local shell process on a real PTY, driven by a
-//! reader thread plus a command task. The frontend talks to it through Tauri
-//! commands; output and status flow back to it:
+//! Each open terminal owns one process on a real PTY, driven by a reader thread
+//! plus a command task. The frontend talks to it through Tauri commands; output
+//! and status flow back to it:
 //!   output                   raw bytes, over the `Channel` handed to `pty_open`
-//!   pty:status:{terminalId}  { status, message }, as a Tauri event
+//!   pty:status:{terminalId}  { status, message, ended?, exitCode? }, an event
 //!
 //! Output is a channel rather than an event because an event is a JSON string:
 //! every read used to be base64-encoded (a third larger), serialised, parsed and
 //! decoded again. A channel delivers the bytes as an ArrayBuffer, in order, and
 //! its pace is set by the frontend — see `Flow`.
 //!
-//! This is the primary session backend. A saved connection does not get its own
-//! transport — the shell simply has an `ssh …` command typed into it, exactly as
-//! a user would. When that command exits or fails, the local shell is still
-//! there and still typeable, which the russh backend could never offer.
+//! This is the primary session backend. A plain terminal runs the user's shell.
+//! A saved connection runs OpenSSH's `ssh` client as the PTY's process, with the
+//! connection as its arguments: there is no in-process SSH, and authentication
+//! is still entirely OpenSSH's. It used to be a shell with an `ssh …` line typed
+//! into it, which showed the local shell's banner and prompt before every
+//! session, left a local shell behind when the connection ended, and made the
+//! connection's fields a command line to be quoted for whichever shell it was.
+//! As argv nothing is re-parsed, and the end of the process is the end of the
+//! session, which the frontend offers to reconnect.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -26,6 +31,7 @@ use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
+use tokio::time::MissedTickBehavior;
 
 use crate::modules::models::{AuthMethod, Connection, SessionCmd, StartupTask};
 use crate::modules::process;
@@ -52,6 +58,11 @@ const POLL_MS: u64 = 350;
 /// fills it, and then arrives in eight times fewer messages than at the old
 /// 8 KiB for the webview to dispatch.
 const READ_CHUNK: usize = 64 * 1024;
+
+/// How often a session checks whether its process has exited on its own. Each
+/// check is one non-blocking wait; a quarter second is quicker than anyone
+/// looks back at a tab after typing `exit`.
+const EXIT_POLL: Duration = Duration::from_millis(250);
 
 /// Read-side flow control for one session, driven by the frontend.
 ///
@@ -139,12 +150,42 @@ pub struct PtyManager(pub Mutex<HashMap<String, SessionHandle>>);
 struct StatusPayload {
     status: String,
     message: Option<String>,
+    /// The session's process is gone. Separate from `status` because "error"
+    /// also means a command failed in a session that is still alive, and only
+    /// an ended one is offered a reconnect.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    ended: bool,
+    /// How the process exited, when it exited on its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit_code: Option<u32>,
 }
 
 fn emit_status(app: &AppHandle, terminal_id: &str, status: &str, message: Option<String>) {
     app.emit(
         &format!("pty:status:{}", terminal_id),
-        StatusPayload { status: status.into(), message },
+        StatusPayload { status: status.into(), message, ended: false, exit_code: None },
+    )
+    .ok();
+}
+
+/// ssh's own failures (cannot resolve, refused, timed out, dropped, host key
+/// rejected) all exit 255; any other code is the remote shell's last status,
+/// passed through when the user typed `exit`.
+const SSH_FAILURE: u32 = 255;
+
+/// The session's process exited. A connection that ssh itself gave up on is an
+/// error, so an unwatched tab shows that the server went away; anything else is
+/// an ordinary end.
+fn emit_ended(app: &AppHandle, terminal_id: &str, is_ssh: bool, exit_code: Option<u32>) {
+    let failed = is_ssh && exit_code == Some(SSH_FAILURE);
+    app.emit(
+        &format!("pty:status:{}", terminal_id),
+        StatusPayload {
+            status: if failed { "error" } else { "disconnected" }.into(),
+            message: failed.then(|| "ssh exited with code 255".to_string()),
+            ended: true,
+            exit_code,
+        },
     )
     .ok();
 }
@@ -188,69 +229,45 @@ pub fn shells_list() -> Vec<String> {
     shells
 }
 
-/// Quote a path for the shell that is about to re-parse the line we type into
-/// it. POSIX quoting is wrong on Windows twice over: `shell_words::quote` quotes
-/// *every* Windows path, since a backslash is special to a POSIX shell, and
-/// cmd.exe — the default shell there — treats the single quotes it produces as
-/// ordinary characters, so ssh receives them as part of the filename and reports
-/// a key that exists as `Identity file 'C:\…\id_rsa' not accessible`.
-///
-/// A Windows path cannot contain `"`, and only a space makes one need quoting at
-/// all. Leaving the common case bare is also what keeps it clear of PowerShell,
-/// which expands `$` and backticks inside double quotes.
-fn quote_key_path(path: &str, windows_shell: bool) -> String {
-    if !windows_shell {
-        return shell_words::quote(path).into_owned();
-    }
-    if path.contains(' ') {
-        format!("\"{}\"", path)
-    } else {
-        path.to_string()
-    }
-}
+/// The client every connection runs, found on PATH (with PATHEXT on Windows,
+/// so the built-in `C:\Windows\System32\OpenSSH\ssh.exe` qualifies). It is the
+/// same lookup the shell used to do when the line was typed into it.
+const SSH_PROGRAM: &str = "ssh";
 
-/// Build the `ssh` argv for a saved connection, as a shell-ready command line.
-/// Authenticating is deliberately left to OpenSSH: it reads ~/.ssh/config,
-/// talks to ssh-agent, and verifies known_hosts, all of which this app would
-/// otherwise have to reimplement worse.
+/// The arguments `ssh` is started with for a saved connection. Authenticating
+/// is deliberately left to OpenSSH: it reads ~/.ssh/config, talks to
+/// ssh-agent and verifies known_hosts, all of which this app would otherwise
+/// have to reimplement worse.
 ///
-/// `windows_shell` selects the quoting, and is a parameter rather than a `cfg!`
-/// so that the tests cover both forms on either platform.
-fn build_ssh_command(conn: &Connection, windows_shell: bool) -> String {
-    let mut parts = vec!["ssh".to_string()];
-
+/// Each value is one argv entry and no shell ever parses them, so a key path
+/// with spaces or a `DOMAIN\user` needs no quoting on any platform.
+/// `check_ssh_target` still runs before this: it is what keeps a username like
+/// `-oProxyCommand=…` from being read as an option, which argv alone would not.
+fn ssh_args(conn: &Connection) -> Vec<String> {
+    let mut args = Vec::new();
     if conn.port != 22 {
-        parts.push("-p".into());
-        parts.push(conn.port.to_string());
+        args.push("-p".into());
+        args.push(conn.port.to_string());
     }
     if conn.auth_method == AuthMethod::Key {
         if let Some(key_path) = conn.key_path.as_deref().filter(|p| !p.is_empty()) {
-            parts.push("-i".into());
-            parts.push(quote_key_path(key_path, windows_shell));
+            args.push("-i".into());
+            args.push(key_path.to_string());
         }
     }
-    // The destination is only safe to type because `check_ssh_target` has kept
-    // every shell-special character out of it. A backslash (`DOMAIN\user`) is
-    // the one it allows that a POSIX shell would eat, hence the quote there;
-    // `shell_words` leaves a plain `user@host` bare. On Windows the backslash is
-    // literal in cmd and PowerShell alike, and nothing else needs quoting.
-    let destination = format!("{}@{}", conn.username, conn.host);
-    if windows_shell {
-        parts.push(destination);
-    } else {
-        parts.push(shell_words::quote(&destination).into_owned());
-    }
-    parts.join(" ")
+    args.push(format!("{}@{}", conn.username, conn.host));
+    args
 }
 
 #[tauri::command]
 pub async fn pty_open(
     app: AppHandle,
     terminal_id: String,
-    // When set, an `ssh …` line for this connection is typed into the shell.
+    // When set, the session is `ssh` to this connection instead of a shell.
     connection_id: Option<String>,
     workspace_id: Option<String>,
     // Per-terminal shell override; falls back to the user's login shell.
+    // Ignored for a connection, which has no local shell.
     shell: Option<String>,
     // Directory to start the shell in; falls back to the user's home.
     cwd: Option<String>,
@@ -280,7 +297,7 @@ pub async fn pty_open(
 
     // `connections_save` checks every connection it stores, but rows saved
     // before that check existed, or edited in the database by hand, never went
-    // through it. Refuse here too, before a shell exists to type into.
+    // through it. Refuse here too, before ssh is started with them.
     if let Some(c) = &conn {
         c.check_ssh_target().map_err(|e| {
             format!("Connection \"{}\" was not opened. {e} Edit the connection to fix it.", c.name)
@@ -301,12 +318,26 @@ pub async fn pty_open(
         })
         .map_err(|e| format!("Could not allocate a PTY: {}", e))?;
 
-    let shell_path = shell.filter(|s| !s.is_empty()).unwrap_or_else(default_shell);
-    let mut cmd = CommandBuilder::new(&shell_path);
-    // Shell integration also owns the login-shell flag, since bash cannot take
-    // both -l and --init-file. `integrated` false means the shell is unsupported
-    // or the user turned it off, and the foreground-process poll fills in.
-    let integrated = shell_integration::apply(&mut cmd, &shell_path, integration_enabled);
+    let (mut cmd, program, integrated) = match &conn {
+        // No shell integration: there is no local shell for it to hook, and
+        // what it would report (one command, the whole session) the end of the
+        // process now says directly.
+        Some(c) => {
+            let mut cmd = CommandBuilder::new(SSH_PROGRAM);
+            cmd.args(ssh_args(c));
+            (cmd, SSH_PROGRAM.to_string(), false)
+        }
+        None => {
+            let shell_path = shell.filter(|s| !s.is_empty()).unwrap_or_else(default_shell);
+            let mut cmd = CommandBuilder::new(&shell_path);
+            // Shell integration also owns the login-shell flag, since bash cannot
+            // take both -l and --init-file. `integrated` false means the shell is
+            // unsupported or the user turned it off, and the foreground-process
+            // poll fills in.
+            let integrated = shell_integration::apply(&mut cmd, &shell_path, integration_enabled);
+            (cmd, shell_path, integrated)
+        }
+    };
     // Start where the caller asked (a new terminal inherits the previous one's
     // directory), falling back to home if that path is gone.
     let start_dir = cwd
@@ -331,12 +362,20 @@ pub async fn pty_open(
         cmd.env("KELYFOS_HOOK_SOCKET", sock);
     }
 
-    let mut child = pair
-        .slave
-        .spawn_command(cmd)
-        .map_err(|e| format!("Could not start shell {}: {}", shell_path, e))?;
-    // The shell's own pid: while the terminal's foreground process group equals
-    // it, the shell sits at its prompt; anything else means a command is running.
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| {
+        if conn.is_some() {
+            format!(
+                "Could not start ssh: {e}. Kelyfos connects with the OpenSSH client; \
+                 on Windows it is \"OpenSSH Client\" under Settings > System > \
+                 Optional features."
+            )
+        } else {
+            format!("Could not start shell {program}: {e}")
+        }
+    })?;
+    // The process's own pid: while the terminal's foreground process group
+    // equals it, the shell sits at its prompt; anything else means a command is
+    // running. For a connection it is ssh's, which agent detection walks too.
     let shell_pid = child.process_id();
     // The slave fd must be dropped or the reader never sees EOF on exit.
     drop(pair.slave);
@@ -369,9 +408,9 @@ pub async fn pty_open(
     });
 
     // Fallback busy indicator, for shells with no integration (fish, every
-    // Windows shell, or a user who turned it off). Skipped over SSH: the
-    // foreground process is the local `ssh` client for the whole session, so it
-    // would report busy forever while telling us nothing about the remote side.
+    // Windows shell, or a user who turned it off). Skipped for a connection:
+    // the process is `ssh` for the whole session, so it would report busy
+    // forever while telling us nothing about the remote side.
     let poll_busy = connection_id.is_none() && !integrated;
 
     let instance = NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed);
@@ -462,7 +501,10 @@ pub async fn pty_open(
     let tid_reader = terminal_id.clone();
     let last_output_reader = last_output_ms.clone();
     let tx_reader = tx.clone();
-    let is_remote = connection_id.is_some();
+    // Marks are read from a connection too. There is no local shell to emit
+    // them, so any that arrive come from a remote shell set up for OSC 133, and
+    // mean exactly what they mean locally: one command each.
+    let scan_marks = integrated || connection_id.is_some();
     let flow_reader = flow.clone();
     std::thread::spawn(move || {
         let mut buf = vec![0u8; READ_CHUNK];
@@ -483,20 +525,15 @@ pub async fn pty_open(
                     // reload); the session is torn down from that side.
                     on_data.send(InvokeResponseBody::Raw(buf[..n].to_vec())).ok();
 
-                    if !integrated {
+                    if !scan_marks {
                         continue;
                     }
                     for mark in scanner.feed(&buf[..n]) {
                         match mark {
-                            // Over SSH the one command is the whole session, so
-                            // its start says only "you are connected" — but its
-                            // exit status is still worth having.
                             Mark::CommandStart => {
                                 saw_command = true;
                                 failed = false;
-                                if !is_remote {
-                                    emit_status(&app_reader, &tid_reader, "busy", None);
-                                }
+                                emit_status(&app_reader, &tid_reader, "busy", None);
                             }
                             Mark::CommandEnd(code) => {
                                 // The first prompt reports the status of nothing
@@ -533,49 +570,71 @@ pub async fn pty_open(
         tx_reader.send(SessionCmd::Close).ok();
     });
 
-    // Writer: input and resizes arrive on the command channel.
+    // Writer: input and resizes arrive on the command channel. It also owns the
+    // child and watches for it to exit on its own. ConPTY gives the reader no
+    // EOF when the process exits, only once the master is closed, so on Windows
+    // nothing else notices a shell or an ssh that has ended: the tab used to sit
+    // on a dead session. Polled here rather than waited on from a thread of its
+    // own so that `child` stays in one place, where `kill()` keeps its
+    // SIGHUP-then-SIGKILL escalation; a cloned killer only sends the SIGHUP.
     let app_writer = app.clone();
     let tid_writer = terminal_id.clone();
     let flow_writer = flow;
+    let is_ssh = conn.is_some();
     tauri::async_runtime::spawn(async move {
-        while let Some(cmd) = rx.recv().await {
-            match cmd {
-                SessionCmd::Data(bytes) => {
-                    if writer.write_all(&bytes).is_err() {
+        let mut exit_poll = tokio::time::interval(EXIT_POLL);
+        exit_poll.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut exited = None;
+        loop {
+            tokio::select! {
+                cmd = rx.recv() => match cmd {
+                    Some(SessionCmd::Data(bytes)) => {
+                        if writer.write_all(&bytes).is_err() {
+                            break;
+                        }
+                        writer.flush().ok();
+                    }
+                    Some(SessionCmd::Resize(c, r)) => resize(c, r),
+                    Some(SessionCmd::Close) | None => break,
+                },
+                _ = exit_poll.tick() => {
+                    if let Ok(Some(status)) = child.try_wait() {
+                        exited = Some(status);
                         break;
                     }
-                    writer.flush().ok();
                 }
-                SessionCmd::Resize(c, r) => resize(c, r),
-                SessionCmd::Close => break,
             }
         }
-        // Killing the child drops the master, which unblocks the reader thread.
-        child.kill().ok();
-        child.wait().ok();
+        // Gone on its own (seen by the poll, or first reported as the reader's
+        // EOF, which is how unix usually says it), or still running and being
+        // closed from our side, whose exit status would mean nothing.
+        let exit_code = match exited.or_else(|| child.try_wait().ok().flatten()) {
+            Some(status) => Some(status.exit_code()),
+            None => {
+                child.kill().ok();
+                child.wait().ok();
+                None
+            }
+        };
         // A reader parked by a pause is not in `read` and would never see the
         // EOF; release it so the thread can exit.
         flow_writer.set_paused(false);
-        // Silent when a reconnect already replaced us — otherwise this stale
-        // teardown would mark the live session disconnected.
+        // Silent when a reconnect or a close already replaced or removed us:
+        // otherwise this stale teardown would end the live session's tab.
         if remove_session(&app_writer, &tid_writer, instance) {
-            emit_status(&app_writer, &tid_writer, "disconnected", None);
+            emit_ended(&app_writer, &tid_writer, is_ssh, exit_code);
         }
     });
 
-    // Type the connection's ssh line, then run any startup tasks. Both are
-    // just bytes into the same shell, so they compose the way they would if
-    // the user typed them.
-    if conn.is_some() || !startup_tasks.is_empty() {
-        // Always wait for the shell to draw its prompt first. Typed earlier, a
-        // line is echoed by the tty and then echoed again by the shell's line
-        // editor once it takes over — the command appears twice.
+    // Startup tasks are bytes into the session, typed the way a user would; on
+    // a connection they reach the remote shell.
+    if !startup_tasks.is_empty() {
+        // Always wait for the prompt first. Typed earlier, a line is echoed by
+        // the tty and then echoed again by the shell's line editor once it takes
+        // over: the command appears twice. The wait ends on quiet output, so on
+        // a connection a password or host-key question ends it too, as it did
+        // when the ssh line itself was typed.
         let mut tasks = vec![StartupTask::WaitForPrompt];
-        if let Some(conn) = conn {
-            tasks.push(StartupTask::Command {
-                value: build_ssh_command(&conn, cfg!(windows)),
-            });
-        }
         tasks.extend(startup_tasks);
         crate::modules::startup::run(tasks, vars, tx, last_output_ms);
     }
@@ -935,79 +994,53 @@ mod tests {
         }
     }
 
+    fn args(c: &Connection) -> Vec<String> {
+        ssh_args(c)
+    }
+
     #[test]
     fn omits_default_port() {
         let c = conn(AuthMethod::Password, 22, None);
-        assert_eq!(build_ssh_command(&c, false), "ssh root@example.com");
+        assert_eq!(args(&c), ["root@example.com"]);
     }
 
     #[test]
     fn includes_non_default_port() {
         let c = conn(AuthMethod::Password, 2222, None);
-        assert_eq!(build_ssh_command(&c, false), "ssh -p 2222 root@example.com");
+        assert_eq!(args(&c), ["-p", "2222", "root@example.com"]);
     }
 
     #[test]
     fn includes_identity_file_for_key_auth() {
         let c = conn(AuthMethod::Key, 22, Some("/home/u/.ssh/id_ed25519"));
-        assert_eq!(
-            build_ssh_command(&c, false),
-            "ssh -i /home/u/.ssh/id_ed25519 root@example.com"
-        );
+        assert_eq!(args(&c), ["-i", "/home/u/.ssh/id_ed25519", "root@example.com"]);
     }
 
     #[test]
     fn ignores_key_path_when_auth_is_password() {
         let c = conn(AuthMethod::Password, 22, Some("/home/u/.ssh/id_ed25519"));
-        assert_eq!(build_ssh_command(&c, false), "ssh root@example.com");
-    }
-
-    /// A key path with a space must not split into two argv entries once the
-    /// shell re-parses the line we type into it.
-    #[test]
-    fn quotes_key_path_with_spaces() {
-        let c = conn(AuthMethod::Key, 22, Some("/home/u/my keys/id_ed25519"));
-        assert_eq!(
-            build_ssh_command(&c, false),
-            "ssh -i '/home/u/my keys/id_ed25519' root@example.com"
-        );
+        assert_eq!(args(&c), ["root@example.com"]);
     }
 
     #[test]
     fn treats_empty_key_path_as_absent() {
         let c = conn(AuthMethod::Key, 22, Some(""));
-        assert_eq!(build_ssh_command(&c, false), "ssh root@example.com");
+        assert_eq!(args(&c), ["root@example.com"]);
     }
 
-    /// The regression: POSIX quoting of a Windows path reaches ssh with the
-    /// quotes attached, and cmd.exe never strips them.
+    /// The cases that needed per-shell quoting while the line was typed into a
+    /// shell (a space, a Windows path, `DOMAIN\user`) are now single argv
+    /// entries, byte for byte as saved, on every platform.
     #[test]
-    fn leaves_windows_key_path_unquoted() {
-        let c = conn(AuthMethod::Key, 22, Some(r"C:\Users\u\.ssh\id_rsa"));
+    fn passes_paths_and_usernames_through_unquoted() {
+        let c = conn(AuthMethod::Key, 2222, Some(r"C:\my keys\id_rsa"));
         assert_eq!(
-            build_ssh_command(&c, true),
-            r"ssh -i C:\Users\u\.ssh\id_rsa root@example.com"
+            args(&c),
+            ["-p", "2222", "-i", r"C:\my keys\id_rsa", "root@example.com"]
         );
-    }
 
-    /// `DOMAIN\user` reaches ssh intact: a POSIX shell would drop the backslash
-    /// unquoted, cmd and PowerShell keep it as typed.
-    #[test]
-    fn quotes_backslash_username_only_for_posix() {
         let mut c = conn(AuthMethod::Password, 22, None);
         c.username = r"CORP\alice".into();
-        assert_eq!(build_ssh_command(&c, false), r"ssh 'CORP\alice@example.com'");
-        assert_eq!(build_ssh_command(&c, true), r"ssh CORP\alice@example.com");
-    }
-
-    /// A space still needs quoting on Windows, in the one form cmd, powershell
-    /// and pwsh all read the same way.
-    #[test]
-    fn double_quotes_windows_key_path_with_spaces() {
-        let c = conn(AuthMethod::Key, 22, Some(r"C:\my keys\id_rsa"));
-        assert_eq!(
-            build_ssh_command(&c, true),
-            "ssh -i \"C:\\my keys\\id_rsa\" root@example.com"
-        );
+        assert_eq!(args(&c), [r"CORP\alice@example.com"]);
     }
 }

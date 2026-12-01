@@ -54,10 +54,13 @@ need a permission in `src-tauri/capabilities/default.json`.
 
 ### Terminals are local PTYs, not SSH sessions
 
-`modules/pty` spawns a real shell on a PTY per terminal. A saved connection does
-not get its own transport — an `ssh …` line built by `build_ssh_command` is typed
-into the shell, and **authentication is entirely OpenSSH's** (`~/.ssh/config`,
-ssh-agent, known_hosts). The app implements no part of connecting, so before
+`modules/pty` spawns one process on a PTY per terminal: the user's shell, or for
+a saved connection the OpenSSH `ssh` client itself, started with the argv built
+by `ssh_args` (no shell around it, nothing quoted or re-parsed). **Authentication
+is entirely OpenSSH's** (`~/.ssh/config`, ssh-agent, known_hosts). The session
+ends when that process exits, which the writer task notices by polling
+`try_wait` (ConPTY gives the reader no EOF), and the pane then offers a
+reconnect. The app implements no part of connecting, so before
 adding anything to that path, answer "why can't `ssh` do this?" There is no
 in-process SSH client; anything in `docs/PLAN.md` about `russh` is history.
 

@@ -7,9 +7,9 @@ automation. No cloud, no accounts, no telemetry.
 Built with **Tauri 2 + Rust**, **React + TypeScript + Zustand**, **xterm.js**,
 **FlexLayout**, and **SQLite**.
 
-A connection is a saved `ssh` command line, typed into a real shell — so your
+A connection runs your own OpenSSH `ssh` client in the tab, so your
 `~/.ssh/config`, ssh-agent and `known_hosts` work exactly as they do in any
-terminal.
+terminal. When it exits, the tab offers to reconnect.
 
 ## Screenshots
 
@@ -79,10 +79,11 @@ inside long-lived programs (`claude`, `vim`, `node`, `pwsh`, `cmd`) is not
 reported, and a command must last about 0.7 s to register. See
 `docs/windows-process-detection.md`.
 
-**Over SSH** the local shell sees one long-running `ssh`, so per-command
-statuses arrive only if the *remote* shell emits OSC 133 itself. Otherwise the
-session reports one status at the end: `ssh`'s own exit code, or 255 if it
-failed to connect.
+**Over SSH** the tab runs `ssh` itself, with no local shell around it, so
+per-command statuses arrive only if the *remote* shell emits OSC 133 itself.
+Otherwise the session reports one status at the end: an error dot when `ssh`
+exits 255 (it could not connect, or the connection dropped), a plain
+disconnected one for any other exit.
 
 ## Claude Code awareness (optional)
 

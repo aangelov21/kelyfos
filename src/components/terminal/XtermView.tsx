@@ -12,6 +12,7 @@ import { ipc } from "../../lib/ipc";
 import { createOutputHighlighter } from "../../lib/outputHighlight";
 import { getTheme, resolveTerminalTheme } from "../../lib/themes";
 import { useAgentsStore } from "../../stores/agents";
+import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { useTerminalsStore } from "../../stores/terminals";
 import type { TerminalStatus } from "../../lib/types";
@@ -169,9 +170,20 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
   const themeId = useSettingsStore((s) => s.ui.themeId);
   const accent = useSettingsStore((s) => s.ui.accent);
   const setStatus = useTerminalsStore((s) => s.setStatus);
+  const connectionName = useConnectionsStore((s) =>
+    connectionId ? s.connections.find((c) => c.id === connectionId)?.name : undefined
+  );
 
-  // Every terminal is a local shell. A saved connection just gets an `ssh …`
-  // line typed into it, so the pane stays usable whether or not that succeeds.
+  // Set once the session's process has exited, on its own: the pane then shows
+  // a card offering to start it again. The ref is the same fact for the input
+  // handler, which is registered once and would otherwise see a stale value.
+  const [ended, setEnded] = useState<{ code: number | null } | null>(null);
+  const endedRef = useRef(false);
+  const restart = () => useTerminalsStore.getState().reconnect(terminalId);
+
+  // A plain terminal runs a local shell; a saved connection runs the ssh client
+  // itself, with no shell around it (see pty/mod.rs). Either way the session
+  // ends when that process does.
   // `prepare` turns each chunk of output into what xterm is handed. Returns
   // the function that detaches this view from the session's output.
   const connect = (
@@ -314,6 +326,12 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     const warmup = requestAnimationFrame(refreshAtlasesSoon);
 
     term.onData((data) => {
+      // An ended session has nothing to write to. Enter starts it again, as
+      // the card over the pane says; any other key is dropped.
+      if (endedRef.current) {
+        if (data === "\r") restart();
+        return;
+      }
       ipc.ptyWrite(terminalId, data).catch(() => {});
     });
 
@@ -418,19 +436,27 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       // back. That is every chunk with colouring off, and most with it on.
       return coloured.length === text.length ? bytes : latin1ToBytes(coloured);
     };
-    const unlistenStatus = listen<{ status: TerminalStatus; message?: string }>(
-      `pty:status:${terminalId}`,
-      (event) => {
-        setStatus(terminalId, event.payload);
-        // Only the shell itself failing to start is an error worth painting;
-        // an ssh failure is ordinary shell output and needs no annotation.
-        if (event.payload.status === "error" && event.payload.message) {
-          term.writeln(`\r\n\x1b[31m✖ ${event.payload.message}\x1b[0m`);
-        } else if (event.payload.status === "disconnected") {
-          term.writeln("\r\n\x1b[90m— shell exited —\x1b[0m");
-        }
+    const unlistenStatus = listen<{
+      status: TerminalStatus;
+      message?: string;
+      /** The session's process exited; see `emit_ended` in pty/mod.rs. */
+      ended?: boolean;
+      exitCode?: number;
+    }>(`pty:status:${terminalId}`, (event) => {
+      const { status, message, ended, exitCode } = event.payload;
+      setStatus(terminalId, { status, message });
+      if (ended) {
+        // The card says why and offers the restart; the line marks where in
+        // the output it happened, which the card would otherwise cover.
+        endedRef.current = true;
+        setEnded({ code: exitCode ?? null });
+        term.writeln(
+          `\r\n\x1b[90m— ${connectionId ? "connection closed" : "shell exited"} —\x1b[0m`
+        );
+      } else if (status === "error" && message) {
+        term.writeln(`\r\n\x1b[31m✖ ${message}\x1b[0m`);
       }
-    );
+    });
 
     // An unselected tab is display:none, so its host measures 0×0. Fitting then
     // is worse than useless: FitAddon clamps to its 2×1 minimum, which resizes
@@ -582,6 +608,37 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
         </div>
       )}
       <div ref={hostRef} style={{ width: "100%", height: "100%" }} />
+      {ended && (
+        <div className="session-ended" role="status">
+          <div className="session-ended-text">
+            <strong>
+              {connectionId
+                ? `${connectionName ?? "Connection"}: connection closed`
+                : "Shell exited"}
+            </strong>
+            {endedDetail(ended.code, connectionId !== null) && (
+              <span>{endedDetail(ended.code, connectionId !== null)}</span>
+            )}
+          </div>
+          <button className="btn primary" onClick={restart}>
+            {connectionId ? "Reconnect" : "Restart"}
+            <span className="session-ended-key">Enter</span>
+          </button>
+        </div>
+      )}
     </div>
   );
+}
+
+/**
+ * What the end card says under its title. ssh's own failures all exit 255, and
+ * ssh has already printed the reason above; any other non-zero code is the
+ * last thing the shell (local, or remote over ssh) reported.
+ */
+function endedDetail(code: number | null, isConnection: boolean): string {
+  if (isConnection && code === 255) {
+    return "ssh could not connect, or the connection dropped. The reason is in the output above.";
+  }
+  if (code !== null && code !== 0) return `Exited with code ${code}.`;
+  return "";
 }

@@ -847,6 +847,56 @@ body {
   width: 160px;
 }
 
+/* Shown over a pane whose session has ended. At the bottom, where the prompt
+   would be, and narrower than the pane so the last output stays readable
+   around it. */
+.session-ended {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.session-ended-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.session-ended-text span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.session-ended .btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* The key that does the same, in the button rather than in a sentence. */
+.session-ended-key {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  opacity: 0.8;
+}
+
 /* ---------- Forms & buttons ---------- */
 
 input,
