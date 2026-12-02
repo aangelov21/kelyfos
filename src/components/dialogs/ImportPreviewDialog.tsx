@@ -86,6 +86,11 @@ export function ImportPreviewDialog({ preview, onConfirm, onClose }: Props) {
                   {h.address}
                   {h.keyPath && ` · key ${h.keyPath}`}
                 </span>
+                {h.forwards.length > 0 && (
+                  <span className="hint preview-forwards">
+                    Opens ports when it connects: {h.forwards.join(", ")}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

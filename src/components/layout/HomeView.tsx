@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
+import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { ipc } from "../../lib/ipc";
 import { goToConnection, openLocalTerminal } from "../../lib/openConnection";
 import { tagColor } from "../../lib/tags";
@@ -121,7 +121,12 @@ export function HomeView({ onOpenQuickSearch }: Props) {
                       onClick={(e) => {
                         if (e.detail <= 1) goToConnection(c);
                       }}
-                      title={[c.name, hostLine(c, connections), c.tags.join(", ")]
+                      title={[
+                        c.name,
+                        hostLine(c, connections),
+                        c.forwards.length ? `Forwards: ${c.forwards.map(forwardLabel).join(", ")}` : "",
+                        c.tags.join(", "),
+                      ]
                         .filter(Boolean)
                         .join("\n")}
                     >

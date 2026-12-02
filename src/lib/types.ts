@@ -18,6 +18,8 @@ export interface Connection {
   keyPath: string | null;
   /** Another saved host to connect through (`ssh -J`); null connects directly. */
   jumpHostId: string | null;
+  /** Ports carried over the connection while it is open. */
+  forwards: PortForward[];
   createdAt: string;
   updatedAt: string;
 }
@@ -37,6 +39,17 @@ export interface SshConfigScan {
   hosts: SshConfigHost[];
   /** The account ssh logs in as when a host sets no User. */
   localUser: string | null;
+}
+
+/** `-L` local, `-R` remote, `-D` a SOCKS proxy (see models.rs ForwardKind). */
+export type ForwardKind = "local" | "remote" | "dynamic";
+
+export interface PortForward {
+  kind: ForwardKind;
+  listenPort: number;
+  /** Unused for "dynamic". */
+  targetHost: string;
+  targetPort: number;
 }
 
 export interface Workspace {

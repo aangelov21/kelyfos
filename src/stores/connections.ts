@@ -18,6 +18,7 @@ export function emptyConnection(): Connection {
     authMethod: "password",
     keyPath: null,
     jumpHostId: null,
+    forwards: [],
     createdAt: "",
     updatedAt: "",
   };
