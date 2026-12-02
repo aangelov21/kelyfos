@@ -23,6 +23,8 @@ import { terminalFromPreset } from "../../lib/openPreset";
 import { registerWorkspace } from "../../lib/workspaceHandles";
 import type { Connection, TerminalDef, Workspace } from "../../lib/types";
 import { useConnectionsStore } from "../../stores/connections";
+import { useSettingsStore } from "../../stores/settings";
+import { tagColor } from "../../lib/tags";
 import { agentTooltip, effectiveStatus, hasClaude } from "../../lib/agentStatus";
 import { useAgentsStore } from "../../stores/agents";
 import { useTerminalsStore } from "../../stores/terminals";
@@ -73,6 +75,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
   const saveTerminal = useTerminalsStore((s) => s.save);
   const reconnect = useTerminalsStore((s) => s.reconnect);
   const connections = useConnectionsStore((s) => s.connections);
+  const tagColors = useSettingsStore((s) => s.tagColors);
   const saveLayout = useWorkspacesStore((s) => s.saveLayout);
 
   const setCwd = useTerminalsStore((s) => s.setCwd);
@@ -577,9 +580,16 @@ export function WorkspaceView({ workspace, visible }: Props) {
               agentTooltip(agents[id], heuristics[id], finished[id]) ??
               statuses[id]?.message ??
               (activity[id] ? "New output since you last looked" : undefined);
+            // A host tab carries its host's first tag as a stripe, so a
+            // production tab looks different from a staging one at a glance.
+            // The tag's own colour, the one its chips use everywhere else.
+            const def = terminals?.find((t) => t.id === id);
+            const host = def?.connectionId ? connections.find((c) => c.id === def.connectionId) : undefined;
+            const tag = host?.tags[0];
             renderValues.leading = (
               <span className="tab-leading">
                 <span className={`status-dot ${status}`} title={hint} />
+                {tag && <span className="tab-tag" style={{ background: tagColor(tag, tagColors) }} title={tag} />}
               </span>
             );
             renderValues.content = <TabTitle name={node.getName()} />;
