@@ -313,6 +313,8 @@ export interface UiSettings {
   spacePanel?: "changes" | "files" | null;
   /** Mods turned on, each with the permissions it was given when it was. */
   mods?: Record<string, string[]>;
+  /** The folder the sync file lives in; empty or absent means sync is off. */
+  syncFolder?: string;
 }
 
 export const defaultUiSettings: UiSettings = {

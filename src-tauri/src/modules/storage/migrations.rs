@@ -96,6 +96,15 @@ CREATE TABLE IF NOT EXISTS teams (
   updated_at TEXT NOT NULL
 );
 
+-- Deletions to pass on to other computers through sync. New as a whole, so
+-- SCHEMA alone creates it.
+CREATE TABLE IF NOT EXISTS sync_tombstones (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  deleted_at TEXT NOT NULL,
+  PRIMARY KEY (kind, id)
+);
+
 CREATE TABLE IF NOT EXISTS variables (
   id TEXT PRIMARY KEY,
   scope TEXT NOT NULL,
@@ -467,6 +476,7 @@ mod tests {
                 "presets",
                 "settings",
                 "snippets",
+                "sync_tombstones",
                 "teams",
                 "terminals",
                 "variables",

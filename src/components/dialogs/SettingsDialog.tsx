@@ -34,6 +34,7 @@ import { useWorkspacesStore } from "../../stores/workspaces";
 import { ColorField } from "../common/ColorField";
 import { Modal } from "../common/Modal";
 import { ModsSettings } from "./ModsSettings";
+import { SyncSettings } from "./SyncSettings";
 import { Select } from "../common/Select";
 import { ClaudePanel } from "./ClaudePanel";
 import { ImportPreviewDialog } from "./ImportPreviewDialog";
@@ -45,7 +46,7 @@ interface Props {
   initialSection?: SectionId;
 }
 
-export type SectionId = "terminal" | "claude" | "variables" | "appearance" | "mods" | "advanced";
+export type SectionId = "terminal" | "claude" | "variables" | "appearance" | "sync" | "mods" | "advanced";
 
 /** Settings that only mean something on some platforms are shown only there. */
 const isWindows = navigator.platform.toLowerCase().includes("win");
@@ -614,6 +615,10 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
       <Section id="claude" title="Integrations" open={open === "claude"} onOpen={setOpen}>
         <div className="form-section-title">Claude Code</div>
         <ClaudePanel />
+      </Section>
+
+      <Section id="sync" title="Sync" open={open === "sync"} onOpen={setOpen}>
+        <SyncSettings />
       </Section>
 
       <Section id="mods" title="Mods" open={open === "mods"} onOpen={setOpen}>

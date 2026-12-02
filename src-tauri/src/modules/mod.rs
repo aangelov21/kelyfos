@@ -12,6 +12,7 @@ pub mod ssh_config;
 pub mod ssh_keys;
 pub mod startup;
 pub mod storage;
+pub mod sync;
 pub mod variables;
 pub mod workspace;
 
