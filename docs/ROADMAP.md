@@ -58,6 +58,8 @@ own pull request.
   Claude in a team `list_agents` and `send_message`; messages are queued and
   labelled like forwards and show in the team's timeline. Opt-in, from
   Settings → Integrations.
+- **Host tabs** carry their host's first tag as a coloured stripe, so a
+  production tab stands out.
 - **Host files**: a file browser beside the terminals (list, upload, drop,
   download, rename, new folder, delete), on OpenSSH's own sftp subsystem,
   with ssh's password and host key questions asked in the panel.
@@ -80,7 +82,6 @@ Sizes are rough: S a day or less, M a few days, L a week or more.
   registered with Google, a published privacy policy, and likely Google's
   review.
 - known_hosts viewer: see and remove host keys without a text editor.
-- Tab colour from the host's tag, so production tabs stand out.
 - Import hosts from Termius and PuTTY.
 - CI on every pull request: `cargo test` and `tsc` on Windows and macOS.
 - A test pass on macOS; so far everything has been tried on Windows only.

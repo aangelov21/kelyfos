@@ -2231,6 +2231,21 @@ button.settings-section.collapsible:hover {
   align-items: center;
 }
 
+/* The host's tag as a stripe along the bottom of its tab. */
+.flexlayout__tab_button:has(.tab-tag) {
+  position: relative;
+}
+
+.tab-tag {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.85;
+}
+
 /* Slightly smaller status dots inside tabs. */
 .flexlayout__tab_button_leading .status-dot {
   width: 7px;
