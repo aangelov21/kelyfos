@@ -39,6 +39,15 @@ Advanced → *Check for updates*.
   repository's key is refused.
 - **Commands typed for you** (startup tasks, snippets run on their hosts) are
   never typed into a password, passphrase or host-key question.
+- **Saved passwords.**
+  - They stay in the system keychain, and the web view can save or forget one
+    but never read it.
+  - One is typed only when the last line in that session is exactly OpenSSH's
+    prompt for that user and host (`user@host's password:` or
+    `(user@host) Password:`).
+  - It is typed once per host per session, within the first two minutes, so a
+    wrong password is never retried and a server's own output cannot ask for it
+    later.
 
 - **Mods** (off until you turn each one on).
   - Before a script runs, it is shown with the permissions it asks for.

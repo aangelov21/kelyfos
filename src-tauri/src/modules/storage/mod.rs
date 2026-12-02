@@ -219,6 +219,9 @@ pub fn connections_delete(db: tauri::State<Db>, id: String) -> Result<(), String
     conn.execute("DELETE FROM connections WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
     crate::modules::sync::record_deletion(&conn, "connection", &id);
+    // Its saved password goes with it; a failure here is not worth keeping
+    // the host for.
+    crate::modules::host_secrets::forget(&id).ok();
     Ok(())
 }
 

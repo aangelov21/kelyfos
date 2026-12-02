@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { parseAddress } from "../../lib/address";
 import { forwardLabel, hostAddress } from "../../lib/hosts";
@@ -6,6 +6,7 @@ import type { Connection, ForwardKind, PortForward } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
 import { openConnectionTerminal } from "../../lib/openConnection";
 import { connectWithNewKey } from "../../lib/firstConnection";
+import { ipc } from "../../lib/ipc";
 import { emptyConnection, useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { Modal } from "../common/Modal";
@@ -100,6 +101,24 @@ export function ConnectionDialog({ connection, onClose }: Props) {
 
   // "Make a key for me": not stored on the host, only a way to get to a key.
   const [makeKey, setMakeKey] = useState(false);
+  // A saved password: typed here, written to the keychain on save, and never
+  // read back. Whether one exists is all the form ever learns.
+  const [password, setPassword] = useState("");
+  const [hasPassword, setHasPassword] = useState(false);
+  const [forgetPassword, setForgetPassword] = useState(false);
+  useEffect(() => {
+    if (!connection?.id) return;
+    ipc
+      .hostPasswordSaved([connection.id])
+      .then((ids) => setHasPassword(ids.includes(connection.id)))
+      .catch(() => setHasPassword(false));
+  }, [connection?.id]);
+
+  /** After the host is saved (it needs an id first). */
+  const storePassword = async (id: string) => {
+    if (password) await ipc.hostPasswordSet(id, password);
+    else if (forgetPassword) await ipc.hostPasswordForget(id);
+  };
 
   const submit = async (connect: boolean) => {
     // The field may still hold "user@host" if Enter or a button was reached
@@ -127,6 +146,7 @@ export function ConnectionDialog({ connection, onClose }: Props) {
         return;
       }
       const saved = await save(next);
+      await storePassword(saved.id);
       onClose();
       if (connect) openConnectionTerminal(saved);
     } catch (e) {
@@ -280,6 +300,34 @@ export function ConnectionDialog({ connection, onClose }: Props) {
           />
         )}
       </div>
+
+      {!makeKey && (
+        <div className="form-row">
+          <label htmlFor="host-password">Password</label>
+          {hasPassword && !forgetPassword && !password ? (
+            <div className="form-inline">
+              <span className="hint">Saved in this computer's keychain.</span>
+              <button className="btn" onClick={() => setForgetPassword(true)}>
+                Forget
+              </button>
+            </div>
+          ) : (
+            <input
+              {...noAutoAssist}
+              id="host-password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              placeholder={forgetPassword ? "Forgotten when you save" : "Optional"}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+          <span className="hint">
+            Kept in the system keychain and typed for you at ssh's password
+            prompt for this host, once per session. Never synced or exported.
+          </span>
+        </div>
+      )}
 
       <div className="form-row">
         <label>Connect through</label>

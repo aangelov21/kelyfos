@@ -76,6 +76,12 @@ export const ipc = {
   syncForgetPassphrase: () => invoke<void>("sync_forget_passphrase"),
   syncHasPassphrase: () => invoke<boolean>("sync_has_passphrase"),
 
+  // Saved host passwords: written to the keychain, never read back here.
+  hostPasswordSet: (connectionId: string, password: string) =>
+    invoke<void>("host_password_set", { connectionId, password }),
+  hostPasswordForget: (connectionId: string) => invoke<void>("host_password_forget", { connectionId }),
+  hostPasswordSaved: (connectionIds: string[]) => invoke<string[]>("host_password_saved", { connectionIds }),
+
   modsList: () => invoke<ModInfo[]>("mods_list"),
   /** A mod's script ("main") or stylesheet ("style"), as its manifest names it. */
   modRead: (id: string, which: "main" | "style") => invoke<string>("mod_read", { id, which }),
