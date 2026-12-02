@@ -20,6 +20,8 @@ export interface Connection {
   jumpHostId: string | null;
   /** Ports carried over the connection while it is open. */
   forwards: PortForward[];
+  /** Typed after login each time this host opens (see Connection in models.rs). */
+  startupTasks: StartupTask[];
   createdAt: string;
   updatedAt: string;
 }

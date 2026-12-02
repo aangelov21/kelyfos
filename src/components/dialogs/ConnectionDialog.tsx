@@ -6,6 +6,7 @@ import type { Connection, ForwardKind, PortForward } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
 import { openConnectionTerminal } from "../../lib/openConnection";
 import { connectWithNewKey } from "../../lib/firstConnection";
+import { StartupTasksEditor } from "./StartupTasksEditor";
 import { ipc } from "../../lib/ipc";
 import { emptyConnection, useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
@@ -154,6 +155,11 @@ export function ConnectionDialog({ connection, onClose }: Props) {
       setError(String(e));
     }
   };
+
+  // Open when the host has commands, like the other optional parts.
+  // Absent on a host from an older backup until it is saved once.
+  const startupTasks = c.startupTasks ?? [];
+  const [startupOpen, setStartupOpen] = useState(startupTasks.length > 0);
 
   const organizeSummary =
     [c.folder, c.tags.join(", ")].filter(Boolean).join(" · ") || "Folder and tags";
@@ -345,6 +351,30 @@ export function ConnectionDialog({ connection, onClose }: Props) {
             : "A bastion or jump host in front of this server, from your saved hosts."}
         </span>
       </div>
+
+      <button
+        type="button"
+        className="form-disclosure"
+        aria-expanded={startupOpen}
+        onClick={() => setStartupOpen((v) => !v)}
+      >
+        <span className="folder-caret">{startupOpen ? "▾" : "▸"}</span>
+        Startup commands
+        {!startupOpen && (
+          <span className="hint">
+            {startupTasks.length ? `${startupTasks.length} step${startupTasks.length === 1 ? "" : "s"}` : "None"}
+          </span>
+        )}
+      </button>
+      {startupOpen && (
+        <div className="form-row">
+          <StartupTasksEditor tasks={startupTasks} onChange={(startupTasks) => patch({ startupTasks })} />
+          <span className="hint">
+            Typed after you log in, every time this host opens, before a tab's
+            own startup tasks. Never typed into a password or yes/no question.
+          </span>
+        </div>
+      )}
 
       <button
         type="button"

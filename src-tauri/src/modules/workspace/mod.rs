@@ -243,6 +243,7 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
                                 // the machine that wrote the file.
                                 jump_host_id: None,
                                 forwards: ec.forwards.clone(),
+                                startup_tasks: vec![],
                                 created_at: String::new(),
                                 updated_at: String::new(),
                             },

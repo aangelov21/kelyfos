@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS connections (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   jump_host_id TEXT REFERENCES connections(id) ON DELETE SET NULL,
-  forwards TEXT NOT NULL DEFAULT '[]'
+  forwards TEXT NOT NULL DEFAULT '[]',
+  startup_tasks TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -168,6 +169,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "add workspaces.kind and workspaces.folder",
         run: add_workspace_kind_and_folder,
     },
+    Migration {
+        version: 5,
+        name: "add connections.startup_tasks",
+        run: add_connection_startup_tasks,
+    },
 ];
 
 /// v1: hosts reached through another saved host (`ssh -J`). The reference
@@ -212,6 +218,16 @@ fn add_workspace_kind_and_folder(tx: &Transaction) -> rusqlite::Result<()> {
     }
     if !has_column(tx, "workspaces", "folder")? {
         tx.execute_batch("ALTER TABLE workspaces ADD COLUMN folder TEXT NOT NULL DEFAULT ''")?;
+    }
+    Ok(())
+}
+
+/// v5: a host's own startup commands, which presets used to carry. Presets
+/// stay as they are; nothing is moved, so no host gains commands it did not
+/// have.
+fn add_connection_startup_tasks(tx: &Transaction) -> rusqlite::Result<()> {
+    if !has_column(tx, "connections", "startup_tasks")? {
+        tx.execute_batch("ALTER TABLE connections ADD COLUMN startup_tasks TEXT NOT NULL DEFAULT '[]'")?;
     }
     Ok(())
 }
@@ -741,6 +757,21 @@ mod tests {
             .query_row("SELECT targets FROM snippets WHERE id = 's1'", [], |r| r.get(0))
             .unwrap();
         assert_eq!(targets, "[]");
+    }
+
+    /// v5: hosts from before it have no startup commands, and still read.
+    #[test]
+    fn existing_hosts_gain_empty_startup_commands() {
+        let dir = TempDir::new();
+        let spy = SpyBackup::new(&dir.0);
+        let mut conn = open(&dir.db());
+        seed_baseline(&conn);
+        apply(&mut conn, &spy.f()).unwrap();
+        let c = conn
+            .query_row("SELECT * FROM connections WHERE id='c1'", [], super::super::row_to_connection)
+            .unwrap();
+        assert_eq!(c.name, "web01");
+        assert!(c.startup_tasks.is_empty());
     }
 
     /// v4: workspaces from before it are spaces with no folder, rows kept.
