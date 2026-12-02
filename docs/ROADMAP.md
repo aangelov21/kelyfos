@@ -64,6 +64,8 @@ own pull request.
   download, rename, new folder, delete), on OpenSSH's own sftp subsystem,
   with ssh's password and host key questions asked in the panel.
 - **Settings**: the basics first, everything else behind "Show all settings".
+- **CI**: every pull request and every merge runs `tsc`, the frontend build and
+  `cargo test` on Windows and macOS (`.github/workflows/ci.yml`).
 - **The project**: its own repository, a landing page, PRIVACY.md and
   SECURITY.md.
 
@@ -83,7 +85,6 @@ Sizes are rough: S a day or less, M a few days, L a week or more.
   review.
 - known_hosts viewer: see and remove host keys without a text editor.
 - Import hosts from Termius and PuTTY.
-- CI on every pull request: `cargo test` and `tsc` on Windows and macOS.
 - A test pass on macOS; so far everything has been tried on Windows only.
 - Code signing, so Windows SmartScreen and macOS Gatekeeper stop warning.
   Needs paid certificates (Apple Developer, a Windows code-signing cert).
