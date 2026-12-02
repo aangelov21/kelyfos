@@ -25,16 +25,17 @@ own pull request.
   commands off the main thread (P3), WebGL released by hidden tabs and a
   scrollback setting (P4), no process scan when every tab is ssh (P5).
 
-### Since 0.2.0
+### 0.3.1
 
+- **Spaces and hosts mode**: workspaces became spaces, each with a project
+  folder (local terminals start there, its git branch is in the sidebar), and
+  an agents list of every Claude session, grouped by waiting, working and
+  idle. A switch at the top of the sidebar goes to hosts mode: hosts, snippets
+  and presets, with ssh sessions in their own area. Spaces are local: their
+  ＋ opens a local terminal. Settings moved to the bottom of the sidebar.
 - **Snippets**: saved commands, pasted into the terminal you were in, or run on
   their target hosts: a tab per host, the command typed once the server is
   ready, never into a password or host-key question.
-- **Spaces and hosts mode**: workspaces became spaces, each with a project
-  folder (local terminals start there, its git branch is in the sidebar), and
-  an agents list of every Claude session. A switch at the top of the sidebar
-  goes to hosts mode: hosts, snippets and presets, with ssh sessions in their
-  own area. Settings moved to the bottom of the sidebar.
 
 ## Next
 
@@ -59,31 +60,42 @@ side follows.
 4. **Spaces, step 2** (M). What a project view still lacks: a changes panel
    (the folder's git status and diff), a files panel, and an agent row that
    says how long it has been working or waiting.
-5. **Easier first connection** (M). One guided panel instead of a form:
+5. **Mods** (L). Your own additions without building your own Kelyfos: a
+   folder per mod in the app's data directory, with a `mod.json` and a
+   TypeScript/JavaScript `activate(api)`. Mods can add palette commands and a
+   sidebar panel, listen to events (an agent starting or finishing, a terminal
+   closing, a space opening), and carry their own theme or CSS. Each runs
+   isolated (iframe or worker) and sees only that API, never the app's own
+   commands, because a mod inside the page could read the hosts and run
+   commands on servers. A mod declares what it needs, like a browser extension
+   ("types into terminals", "reads the hosts"), is asked about on enabling,
+   and every mod starts disabled. Step one is user CSS and themes from a file;
+   the API follows once agent teams show which events are worth exposing.
+6. **Easier first connection** (M). One guided panel instead of a form:
    address, then how to sign in (password, an existing key, or "make a key for
    me"), then a connection test, then save. "Make a key for me" generates an
    ed25519 key and copies its public half to the server, so the password is
    typed once and never again.
-6. **Files, step 1** (S). A "Files" action on a host opens OpenSSH's `sftp` in a
+7. **Files, step 1** (S). A "Files" action on a host opens OpenSSH's `sftp` in a
    tab: same sign-in, same jump host, works today with no new transport.
-7. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
+8. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
    Credential Manager, macOS Keychain) and handed to ssh through
    `SSH_ASKPASS`, never stored by the app itself.
-8. **Broadcast** (S). Type into several terminals at once, with a clear marker on
+9. **Broadcast** (S). Type into several terminals at once, with a clear marker on
    every tab that is receiving.
-9. **Agents talk to each other** (L). The MCP server stubbed in
+10. **Agents talk to each other** (L). The MCP server stubbed in
    `modules/mcp` gives every Claude `list_agents`, `send_message` and
    `read_messages`, so one agent can ask another directly ("what does this
    function take in project A?"). Everything shows in the team's timeline, and
    a message from another agent is untrusted input like any other. Comes after
    teams, once the hand-driven version has shown what is worth automating.
-10. **Files, step 2** (L). A real file browser beside the terminal: list,
+11. **Files, step 2** (L). A real file browser beside the terminal: list,
     upload, download, drag and drop. Needs an SFTP client inside the app
     (russh), with its own handling of keys, agent and known hosts, which is why
     it comes after the steps that reuse OpenSSH.
-11. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
+12. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
     a separate list. Changes stored data, so it ships with a migration.
-12. **Simpler settings** (S). Basic and Advanced, with the options most people
+13. **Simpler settings** (S). Basic and Advanced, with the options most people
     never touch out of the first view.
 
 ## Later
