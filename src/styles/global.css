@@ -3222,3 +3222,11 @@ textarea.agent-message {
   font-family: inherit;
   white-space: pre-wrap;
 }
+
+/* ---------- Pinned spaces and agents ---------- */
+
+.pin-mark {
+  flex: none;
+  color: var(--accent);
+  opacity: 0.8;
+}

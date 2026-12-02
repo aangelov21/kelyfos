@@ -304,6 +304,11 @@ export interface UiSettings {
   statsPills: string[];
   /** Off by default: an update check is a network call the user didn't ask for. */
   checkUpdatesOnStartup?: boolean;
+  /** Spaces kept at the top of the list, in the order they were pinned. */
+  pinnedSpaces?: string[];
+  /** Agents kept at the top of theirs, by terminal id: an agent is a Claude
+   *  session in a terminal, and the terminal is what outlives one session. */
+  pinnedAgents?: string[];
 }
 
 export const defaultUiSettings: UiSettings = {
@@ -317,6 +322,8 @@ export const defaultUiSettings: UiSettings = {
   statsBar: true,
   statsPills: DEFAULT_STAT_PILLS,
   checkUpdatesOnStartup: false,
+  pinnedSpaces: [],
+  pinnedAgents: [],
 };
 
 export function applyUiTheme(theme: AppTheme, ui: UiSettings) {
