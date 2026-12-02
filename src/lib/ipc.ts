@@ -1,5 +1,6 @@
 import { invoke, type Channel } from "@tauri-apps/api/core";
 import type {
+  RemoteListing,
   AgentSnapshot,
   ClaudeHealth,
   ClaudeTestResult,
@@ -64,6 +65,24 @@ export const ipc = {
     invoke<string>("space_git_diff", { spaceId, path, staged }),
   spaceListDir: (spaceId: string, rel: string) => invoke<DirEntry[]>("space_list_dir", { spaceId, rel }),
   spaceOpenFile: (spaceId: string, rel: string) => invoke<void>("space_open_file", { spaceId, rel }),
+
+  /** A host's Files panel: resolves once signed in, with the starting folder. */
+  filesOpen: (sessionId: string, connectionId: string) => invoke<string>("remote_files_open", { sessionId, connectionId }),
+  filesList: (sessionId: string, path: string) => invoke<RemoteListing>("remote_files_list", { sessionId, path }),
+  filesMkdir: (sessionId: string, path: string) => invoke<void>("remote_files_mkdir", { sessionId, path }),
+  filesRename: (sessionId: string, from: string, to: string) => invoke<void>("remote_files_rename", { sessionId, from, to }),
+  filesDelete: (sessionId: string, path: string, isDir: boolean) => invoke<void>("remote_files_delete", { sessionId, path, isDir }),
+  filesDownload: (sessionId: string, transferId: string, remotePath: string, localPath: string) =>
+    invoke<number>("remote_files_download", { sessionId, transferId, remotePath, localPath }),
+  filesUploadBegin: (sessionId: string, transferId: string, remotePath: string) =>
+    invoke<void>("remote_files_upload_begin", { sessionId, transferId, remotePath }),
+  /** Raw bytes, not JSON: the transfer id rides in a header. */
+  filesUploadChunk: (transferId: string, bytes: Uint8Array) =>
+    invoke<void>("remote_files_upload_chunk", bytes, { headers: { "transfer-id": transferId } }),
+  filesUploadEnd: (transferId: string) => invoke<void>("remote_files_upload_end", { transferId }),
+  filesCancel: (transferId: string) => invoke<void>("remote_files_cancel", { transferId }),
+  filesClose: (sessionId: string) => invoke<void>("remote_files_close", { sessionId }),
+  filesAnswer: (promptId: string, answer: string | null) => invoke<void>("remote_files_answer", { promptId, answer }),
 
   /** A new ed25519 key in ~/.ssh, for "Make a key for me". */
   sshGenerateKey: (host: string) =>

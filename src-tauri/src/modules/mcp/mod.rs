@@ -39,8 +39,6 @@ pub const SERVER_NAME: &str = "kelyfos-agents";
 const MAX_TEXT: usize = 8_000;
 /// Messages an agent may send per minute.
 const RATE_PER_MINUTE: usize = 20;
-/// Largest request line read from a client.
-const MAX_REQUEST: usize = 64 * 1024;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,100 +69,18 @@ impl Response {
 
 // ---------- endpoint ----------
 
-#[cfg(windows)]
-pub fn endpoint() -> String {
-    let user: String = std::env::var("USERNAME")
-        .unwrap_or_default()
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-        .collect();
-    if user.is_empty() {
-        r"\\.\pipe\kelyfos-mcp".into()
-    } else {
-        format!(r"\\.\pipe\kelyfos-mcp-{user}")
-    }
-}
+/// The endpoint `kelyfos --mcp` sends its calls to (see modules/endpoint).
+pub const ENDPOINT: &str = "mcp";
 
-#[cfg(unix)]
-pub fn endpoint() -> String {
-    dirs::data_dir()
-        .map(|d| d.join("kelyfos").join("mcp.sock"))
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
-}
-
-#[cfg(not(any(unix, windows)))]
-pub fn endpoint() -> String {
-    String::new()
-}
-
-/// One connection: read a request line, answer it, close.
-async fn serve<S>(app: AppHandle, stream: S)
-where
-    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
-{
-    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-    let (read, mut write) = tokio::io::split(stream);
-    let mut reader = BufReader::new(read.take(MAX_REQUEST as u64));
-    let mut line = String::new();
-    let got = tokio::time::timeout(std::time::Duration::from_secs(5), reader.read_line(&mut line)).await;
-    let response = match got {
-        Ok(Ok(n)) if n > 0 => match serde_json::from_str::<Request>(line.trim()) {
+pub fn start(app: AppHandle) {
+    crate::modules::endpoint::start(app, ENDPOINT, |app, line| async move {
+        let response = match serde_json::from_str::<Request>(&line) {
             Ok(req) => handle(&app, req),
             Err(_) => Response::err("Not a Kelyfos request."),
-        },
-        _ => return,
-    };
-    let mut out = serde_json::to_string(&response).unwrap_or_default();
-    out.push('\n');
-    let _ = write.write_all(out.as_bytes()).await;
-    let _ = write.flush().await;
-}
-
-#[cfg(windows)]
-pub fn start(app: AppHandle) {
-    use tokio::net::windows::named_pipe::ServerOptions;
-    let name = endpoint();
-    tauri::async_runtime::spawn(async move {
-        // First instance only, as for the hooks: a second Kelyfos must not
-        // quietly take half of the calls.
-        let mut server = match ServerOptions::new().first_pipe_instance(true).create(&name) {
-            Ok(s) => s,
-            Err(_) => return,
         };
-        loop {
-            let connected = server.connect().await;
-            let stream = match ServerOptions::new().create(&name) {
-                Ok(next) => std::mem::replace(&mut server, next),
-                Err(_) => break,
-            };
-            if connected.is_ok() {
-                tauri::async_runtime::spawn(serve(app.clone(), stream));
-            }
-        }
+        serde_json::to_string(&response).unwrap_or_default()
     });
 }
-
-#[cfg(unix)]
-pub fn start(app: AppHandle) {
-    let path = endpoint();
-    tauri::async_runtime::spawn(async move {
-        let _ = std::fs::remove_file(&path);
-        let Ok(listener) = tokio::net::UnixListener::bind(&path) else { return };
-        // Only this user may connect.
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-        }
-        while let Ok((stream, _)) = listener.accept().await {
-            tauri::async_runtime::spawn(serve(app.clone(), stream));
-        }
-    });
-}
-
-#[cfg(not(any(unix, windows)))]
-pub fn start(_app: AppHandle) {}
 
 // ---------- the calls ----------
 

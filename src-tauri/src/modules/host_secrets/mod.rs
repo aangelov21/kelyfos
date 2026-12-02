@@ -10,8 +10,11 @@
 //! back to the user and is never retried in a loop. Nothing else on screen can
 //! make Kelyfos type it.
 //!
-//! Not SSH_ASKPASS: Windows' OpenSSH handles it unevenly, and askpass is also
-//! asked the host-key question, which only the user should answer.
+//! A terminal session does not use SSH_ASKPASS: its prompts are on screen,
+//! where the user sees them. The Files panel, whose ssh has no screen, does
+//! (remote_files/askpass.rs), and gets the same rule through answer_prompt:
+//! only the exact password prompt, once per host. The host key question still
+//! goes to the user there.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -76,6 +79,22 @@ pub fn prompts(user: &str, host: &str) -> Vec<String> {
 pub struct Secret {
     prompts: Vec<String>,
     password: String,
+}
+
+impl Secret {
+    #[cfg(test)]
+    pub fn new(prompts: Vec<String>, password: String) -> Self {
+        Secret { prompts, password }
+    }
+}
+
+/// For an askpass question: the saved password if the question is exactly
+/// one of these hosts' password prompts and that host has not been answered
+/// yet in this session. Marks it answered.
+pub fn answer_prompt(prompt: &str, secrets: &[Secret], typed: &mut HashSet<usize>) -> Option<String> {
+    let i = due(prompt.trim(), secrets, typed)?;
+    typed.insert(i);
+    Some(secrets[i].password.clone())
 }
 
 /// The saved passwords for a session: each jump host's, then the target's,

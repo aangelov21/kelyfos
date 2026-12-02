@@ -14,6 +14,8 @@ export interface WorkspaceHandle {
    * "there was none" — Cmd+W must do nothing rather than fall through.
    */
   closeActiveTerminal: () => boolean;
+  /** The terminal selected in the focused pane, if any. */
+  activeTerminal: () => string | null;
 }
 
 const handles = new Map<string, WorkspaceHandle>();

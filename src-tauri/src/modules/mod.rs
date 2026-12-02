@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod backup;
+pub mod endpoint;
 pub mod fonts;
 pub mod host_secrets;
 pub mod menu;
@@ -7,6 +8,7 @@ pub mod mods;
 pub mod models;
 pub mod process;
 pub mod pty;
+pub mod remote_files;
 pub mod shell_integration;
 pub mod space_files;
 pub mod ssh_config;

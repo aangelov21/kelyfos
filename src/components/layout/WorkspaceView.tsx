@@ -452,6 +452,11 @@ export function WorkspaceView({ workspace, visible }: Props) {
           | undefined;
         openLocalTerminal(selected?.getId());
       },
+      activeTerminal: () => {
+        const selected = (model.getActiveTabset() ?? model.getFirstTabSet())
+          ?.getSelectedNode() as TabNode | undefined;
+        return selected?.getId() ?? null;
+      },
       closeActiveTerminal: () => {
         // No active tabset yet (nothing has been clicked since the workspace
         // opened) still leaves a selected tab to close in the first pane.

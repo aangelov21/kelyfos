@@ -28,9 +28,9 @@ macOS.
   them.
 - **`backups/`** holds a copy of the database taken before each schema upgrade,
   plus any backups you export.
-- **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, `hooks.sock`
-  and `mcp.sock`** are helper files for the optional shell integration and the
-  Claude Code bridge.
+- **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, `hooks.sock`,
+  `mcp.sock` and `askpass.sock`** are helper files for the optional shell
+  integration, the Claude Code bridge and the Files panel's sign-in questions.
 - **The web view's own cache** is kept by the system under the app's
   identifier, `io.github.aangelov21.kelyfos`.
 

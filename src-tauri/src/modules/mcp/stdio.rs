@@ -6,7 +6,7 @@
 //! result. Without the app running, or outside a Kelyfos terminal, the tools
 //! say so instead of failing silently.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, Write};
 
 use serde_json::{json, Value};
 
@@ -48,42 +48,12 @@ fn terminal_id() -> Option<String> {
         .filter(|t| !t.is_empty() && !t.starts_with("${"))
 }
 
-#[cfg(windows)]
 fn ask(line: &str) -> Result<String, String> {
-    // ERROR_PIPE_BUSY: the app is between two accepts, which lasts moments, so
-    // that one is retried. Anything else (no pipe at all) means the app is not
-    // running, and is said at once rather than after a wait.
-    const PIPE_BUSY: i32 = 231;
-    for _ in 0..20 {
-        match std::fs::OpenOptions::new().read(true).write(true).open(super::endpoint()) {
-            Ok(mut pipe) => {
-                pipe.write_all(line.as_bytes()).map_err(|_| NOT_ANSWERING.to_string())?;
-                let mut out = String::new();
-                BufReader::new(pipe).read_line(&mut out).map_err(|_| NOT_ANSWERING.to_string())?;
-                return Ok(out);
-            }
-            Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            Err(_) => return Err(NOT_RUNNING.into()),
-        }
-    }
-    Err(NOT_ANSWERING.into())
-}
-
-#[cfg(unix)]
-fn ask(line: &str) -> Result<String, String> {
-    let mut sock = std::os::unix::net::UnixStream::connect(super::endpoint())
-        .map_err(|_| NOT_RUNNING.to_string())?;
-    sock.write_all(line.as_bytes()).map_err(|_| NOT_ANSWERING.to_string())?;
-    let mut out = String::new();
-    BufReader::new(sock).read_line(&mut out).map_err(|_| NOT_ANSWERING.to_string())?;
-    Ok(out)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn ask(_line: &str) -> Result<String, String> {
-    Err("Not supported on this system.".into())
+    use crate::modules::endpoint::AskError;
+    crate::modules::endpoint::ask(super::ENDPOINT, line.trim_end()).map_err(|e| match e {
+        AskError::NotRunning => NOT_RUNNING.to_string(),
+        AskError::NoAnswer => NOT_ANSWERING.to_string(),
+    })
 }
 
 fn call(terminal: Option<&str>, params: &Value, ask: &dyn Fn(&str) -> Result<String, String>) -> Value {
