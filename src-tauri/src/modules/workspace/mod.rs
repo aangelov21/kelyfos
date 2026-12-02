@@ -83,6 +83,9 @@ struct ExportedWorkspace {
     tags: Vec<String>,
     #[serde(default)]
     variables: std::collections::HashMap<String, String>,
+    /// The space's project folder; absent from exports made before spaces.
+    #[serde(default)]
+    folder: String,
     layout: serde_json::Value,
     terminals: Vec<ExportedTerminal>,
 }
@@ -130,6 +133,7 @@ pub fn workspace_export(db: tauri::State<Db>, id: String) -> Result<String, Stri
         icon: workspace.icon,
         tags: workspace.tags,
         variables: ws_vars,
+        folder: workspace.folder,
         layout: workspace.layout,
         terminals: exported_terminals,
     };
@@ -185,6 +189,10 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
             icon: exported.icon,
             tags: exported.tags,
             layout: serde_json::Value::Null,
+            // Always a space: there is one hosts area, and an imported or
+            // duplicated one would be a second.
+            kind: crate::modules::models::WORKSPACE_KIND_SPACE.to_string(),
+            folder: exported.folder,
             created_at: String::new(),
             updated_at: String::new(),
         },
