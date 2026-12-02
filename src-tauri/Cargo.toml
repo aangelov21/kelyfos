@@ -1,6 +1,6 @@
 [package]
 name = "kelyfos"
-version = "0.3.0"
+version = "0.3.1"
 description = "A local-first SSH and terminal workspace manager"
 authors = ["Spiros Sklavenitis"]
 license = "MIT"
