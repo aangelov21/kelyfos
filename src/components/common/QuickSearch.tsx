@@ -4,7 +4,7 @@ import { parseAddress } from "../../lib/address";
 import { hostAddress, hostLine } from "../../lib/hosts";
 import { findSavedHost, goToConnection, quickConnect } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
-import { sendSnippet } from "../../lib/snippets";
+import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { useSnippetsStore } from "../../stores/snippets";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useAgentsStore } from "../../stores/agents";
@@ -144,6 +144,20 @@ export function QuickSearch({ onClose }: Props) {
         },
         waits: true,
       });
+      // Run on its hosts. Picked by name from a typed search, which is
+      // deliberate enough not to ask again (the sidebar's button does ask).
+      const hosts = targetHosts(s, connections);
+      if (hosts.length) {
+        out.push({
+          key: `sr:${s.id}`,
+          group: "Snippets",
+          label: `Run ${s.name}`,
+          sub: `on ${hostsLabel(hosts)}`,
+          run: () => {
+            runOnTargets(s).catch(() => {});
+          },
+        });
+      }
     }
 
     // A preset opens the same way, with its settings copied onto the terminal.

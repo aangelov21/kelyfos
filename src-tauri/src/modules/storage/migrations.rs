@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS snippets (
   command TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   tags TEXT NOT NULL DEFAULT '[]',
+  targets TEXT NOT NULL DEFAULT '[]',
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -133,6 +134,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "add connections.forwards",
         run: add_forwards,
     },
+    Migration {
+        version: 3,
+        name: "add snippets.targets",
+        run: add_snippet_targets,
+    },
 ];
 
 /// v1: hosts reached through another saved host (`ssh -J`). The reference
@@ -154,6 +160,16 @@ fn add_jump_host_id(tx: &Transaction) -> rusqlite::Result<()> {
 fn add_forwards(tx: &Transaction) -> rusqlite::Result<()> {
     if !has_column(tx, "connections", "forwards")? {
         tx.execute_batch("ALTER TABLE connections ADD COLUMN forwards TEXT NOT NULL DEFAULT '[]'")?;
+    }
+    Ok(())
+}
+
+/// v3: hosts a snippet can be run on. The snippets table itself needed no
+/// step (SCHEMA creates it everywhere), but a column on it does: an install
+/// that already has the table never gets one from CREATE TABLE IF NOT EXISTS.
+fn add_snippet_targets(tx: &Transaction) -> rusqlite::Result<()> {
+    if !has_column(tx, "snippets", "targets")? {
+        tx.execute_batch("ALTER TABLE snippets ADD COLUMN targets TEXT NOT NULL DEFAULT '[]'")?;
     }
     Ok(())
 }
@@ -652,5 +668,34 @@ mod tests {
         if let Some(first) = versions.first() {
             assert_eq!(*first, 1, "version 0 is the baseline, so steps start at 1");
         }
+    }
+
+    /// v3: an install that got the snippets table before targets existed has
+    /// it without the column; the step adds it and keeps the rows.
+    #[test]
+    fn snippet_targets_column_reaches_an_existing_table() {
+        let dir = TempDir::new();
+        let spy = SpyBackup::new(&dir.0);
+        let mut conn = open(&dir.db());
+        conn.execute_batch(
+            "CREATE TABLE snippets (
+               id TEXT PRIMARY KEY, name TEXT NOT NULL, command TEXT NOT NULL,
+               description TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]',
+               sort_order INTEGER NOT NULL DEFAULT 0,
+               created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+             INSERT INTO snippets (id, name, command, created_at, updated_at)
+               VALUES ('s1', 'disk', 'df -h', 't0', 't1');",
+        )
+        .unwrap();
+        seed_baseline(&conn);
+        apply(&mut conn, &spy.f()).unwrap();
+
+        let tx = conn.transaction().unwrap();
+        assert!(has_column(&tx, "snippets", "targets").unwrap());
+        drop(tx);
+        let targets: String = conn
+            .query_row("SELECT targets FROM snippets WHERE id = 's1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(targets, "[]");
     }
 }
