@@ -39,30 +39,52 @@ own pull request.
 ## Next
 
 In order. Sizes are rough: S a day or less, M a few days, L a week or more.
+Spaces and their agents come first now that they are the main view; the SSH
+side follows.
 
-1. **Easier first connection** (M). One guided panel instead of a form:
+1. **Message an agent** (S). A message box under the Agents list: write to one
+   agent, or several at once, and Kelyfos types it into that Claude's prompt,
+   waiting until it is free if it is working (it knows from the hooks).
+2. **Pin spaces and agents** (S). "Pin to top" on a space or an agent row: the
+   pinned ones stay at the top of their list, in the order they were pinned,
+   marked with a pin, so the project or agent you keep going back to does not
+   move as others appear.
+3. **Agent teams** (M). An orchestrator view: a team of agents across spaces,
+   each with a role (say, one in the project a feature is ported from, one in
+   the project it goes to, and a reviewer), and one timeline of what you sent
+   and what each answered when it stopped (read from its transcript). Rules
+   forward results, such as "when B finishes, send its result to the
+   reviewer", with a cap on rounds so two agents cannot loop. Each agent's
+   permission prompts still come to you.
+4. **Spaces, step 2** (M). What a project view still lacks: a changes panel
+   (the folder's git status and diff), a files panel, and an agent row that
+   says how long it has been working or waiting.
+5. **Easier first connection** (M). One guided panel instead of a form:
    address, then how to sign in (password, an existing key, or "make a key for
    me"), then a connection test, then save. "Make a key for me" generates an
    ed25519 key and copies its public half to the server, so the password is
    typed once and never again.
-2. **Files, step 1** (S). A "Files" action on a host opens OpenSSH's `sftp` in a
+6. **Files, step 1** (S). A "Files" action on a host opens OpenSSH's `sftp` in a
    tab: same sign-in, same jump host, works today with no new transport.
-3. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
+7. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
    Credential Manager, macOS Keychain) and handed to ssh through
    `SSH_ASKPASS`, never stored by the app itself.
-4. **Broadcast** (S). Type into several terminals at once, with a clear marker on
+8. **Broadcast** (S). Type into several terminals at once, with a clear marker on
    every tab that is receiving.
-5. **Files, step 2** (L). A real file browser beside the terminal: list, upload,
-   download, drag and drop. Needs an SFTP client inside the app (russh), with
-   its own handling of keys, agent and known hosts, which is why it comes
-   after the steps that reuse OpenSSH.
-6. **Spaces, step 2** (M). What a project view still lacks: a changes panel
-   (the folder's git status and diff), a files panel, and an agent row that
-   says how long it has been working or waiting.
-7. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
-   a separate list. Changes stored data, so it ships with a migration.
-8. **Simpler settings** (S). Basic and Advanced, with the options most people
-   never touch out of the first view.
+9. **Agents talk to each other** (L). The MCP server stubbed in
+   `modules/mcp` gives every Claude `list_agents`, `send_message` and
+   `read_messages`, so one agent can ask another directly ("what does this
+   function take in project A?"). Everything shows in the team's timeline, and
+   a message from another agent is untrusted input like any other. Comes after
+   teams, once the hand-driven version has shown what is worth automating.
+10. **Files, step 2** (L). A real file browser beside the terminal: list,
+    upload, download, drag and drop. Needs an SFTP client inside the app
+    (russh), with its own handling of keys, agent and known hosts, which is why
+    it comes after the steps that reuse OpenSSH.
+11. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
+    a separate list. Changes stored data, so it ships with a migration.
+12. **Simpler settings** (S). Basic and Advanced, with the options most people
+    never touch out of the first view.
 
 ## Later
 
