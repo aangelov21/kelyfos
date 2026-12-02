@@ -247,6 +247,12 @@ pub fn shells_list() -> Vec<String> {
 /// same lookup the shell used to do when the line was typed into it.
 const SSH_PROGRAM: &str = "ssh";
 
+/// A host terminal whose shell field says "sftp" runs OpenSSH's sftp instead
+/// of ssh: same sign-in, keys and jump hosts, a file prompt instead of a shell.
+/// The field is otherwise unused for a host, since ssh runs with no local
+/// shell around it, so marking it there needs no schema change.
+pub const SFTP_PROGRAM: &str = "sftp";
+
 /// The arguments `ssh` is started with for a saved connection. Authenticating
 /// is deliberately left to OpenSSH: it reads ~/.ssh/config, talks to
 /// ssh-agent and verifies known_hosts, all of which this app would otherwise
@@ -275,6 +281,27 @@ fn ssh_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
     }
     if conn.port != 22 {
         args.push("-p".into());
+        args.push(conn.port.to_string());
+    }
+    if conn.auth_method == AuthMethod::Key {
+        if let Some(key_path) = conn.key_path.as_deref().filter(|p| !p.is_empty()) {
+            args.push("-i".into());
+            args.push(key_path.to_string());
+        }
+    }
+    args.push(format!("{}@{}", conn.username, conn.host));
+    args
+}
+
+/// sftp takes ssh's -J and -i, spells the port -P, and has no forwarding.
+fn sftp_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
+    let mut args = Vec::new();
+    if !jumps.is_empty() {
+        args.push("-J".into());
+        args.push(jumps.iter().map(jump_spec).collect::<Vec<_>>().join(","));
+    }
+    if conn.port != 22 {
+        args.push("-P".into());
         args.push(conn.port.to_string());
     }
     if conn.auth_method == AuthMethod::Key {
@@ -401,9 +428,11 @@ pub async fn pty_open(
         // what it would report (one command, the whole session) the end of the
         // process now says directly.
         Some(c) => {
-            let mut cmd = CommandBuilder::new(SSH_PROGRAM);
-            cmd.args(ssh_args(c, &jumps));
-            (cmd, SSH_PROGRAM.to_string(), false)
+            let sftp = shell.as_deref() == Some(SFTP_PROGRAM);
+            let program = if sftp { SFTP_PROGRAM } else { SSH_PROGRAM };
+            let mut cmd = CommandBuilder::new(program);
+            cmd.args(if sftp { sftp_args(c, &jumps) } else { ssh_args(c, &jumps) });
+            (cmd, program.to_string(), false)
         }
         None => {
             let shell_path = shell.filter(|s| !s.is_empty()).unwrap_or_else(default_shell);
@@ -1117,6 +1146,20 @@ mod tests {
     fn includes_identity_file_for_key_auth() {
         let c = conn(AuthMethod::Key, 22, Some("/home/u/.ssh/id_ed25519"));
         assert_eq!(args(&c), ["-i", "/home/u/.ssh/id_ed25519", "root@example.com"]);
+    }
+
+    /// sftp: the port as -P, the key and jump hosts as for ssh, no forwards.
+    #[test]
+    fn sftp_spells_the_port_its_own_way_and_drops_forwards() {
+        let mut c = conn(AuthMethod::Key, 2222, Some("/k/id"));
+        c.forwards = vec![PortForward {
+            kind: ForwardKind::Dynamic,
+            listen_port: 1080,
+            target_host: String::new(),
+            target_port: 0,
+        }];
+        assert_eq!(super::sftp_args(&c, &[]), ["-P", "2222", "-i", "/k/id", "root@example.com"]);
+        assert!(args(&c).contains(&"-D".to_string()), "ssh keeps its forwards");
     }
 
     #[test]

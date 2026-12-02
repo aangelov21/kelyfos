@@ -96,6 +96,9 @@ export interface OpenOptions {
   title?: string;
   /** Typed once the session is ready, on this first open only. */
   runOnce?: string;
+  /** "sftp" opens the host in OpenSSH's sftp instead of a shell (see
+   *  SFTP_PROGRAM in pty/mod.rs). */
+  shell?: string;
 }
 
 async function openTerminalIn(connection: Connection | null, opts: OpenOptions = {}) {
@@ -112,7 +115,7 @@ async function openTerminalIn(connection: Connection | null, opts: OpenOptions =
       title: opts.title ?? connection?.name ?? "Terminal",
       startupTasks: [],
       sortOrder: 0,
-      shell: "",
+      shell: opts.shell ?? "",
     });
   } catch (e) {
     takeRunOnce(id);
@@ -176,4 +179,13 @@ export async function quickConnect(target: QuickTarget) {
     port: target.port,
   });
   await openConnectionTerminal(saved);
+}
+
+/**
+ * The host's files, in a tab: OpenSSH's sftp with the host's own sign-in, key
+ * and jump hosts. A prompt rather than a file browser, and that is the point of
+ * this step: it works today with nothing new between Kelyfos and the server.
+ */
+export function openHostFiles(c: Connection) {
+  return openTerminalIn(c, { title: `${c.name} · files`, shell: "sftp" });
 }
