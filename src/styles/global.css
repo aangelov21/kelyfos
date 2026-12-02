@@ -3069,7 +3069,11 @@ button.switch.on .switch-knob {
   display: none;
 }
 
+/* flex: none, or the column layout sizes them by their basis of 0 and the
+   height is ignored: two icons squeezed into a 16px strip each. */
 .sidebar.collapsed .mode-switch button {
+  flex: none;
+  width: 32px;
   height: 32px;
 }
 
@@ -3091,6 +3095,11 @@ button.switch.on .switch-knob {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* With no branch to fill the row, the dot still belongs at its end. */
+.space-item .status-dot {
+  margin-left: auto;
 }
 
 .space-branch {
