@@ -268,15 +268,16 @@ fn apply(conn: &mut SqlConnection, merged: &Bundle, local: &Bundle) -> Result<us
     for c in &incoming {
         tx.execute(
             r#"INSERT INTO connections (id, name, host, port, username, description, icon, color, tags, folder,
-                 auth_method, key_path, created_at, updated_at, jump_host_id, forwards)
-               VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,NULL,?15)
+                 auth_method, key_path, created_at, updated_at, jump_host_id, forwards, startup_tasks)
+               VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,NULL,?15,?16)
                ON CONFLICT(id) DO UPDATE SET name=?2, host=?3, port=?4, username=?5, description=?6,
                  icon=?7, color=?8, tags=?9, folder=?10, auth_method=?11, key_path=?12,
-                 created_at=?13, updated_at=?14, forwards=?15"#,
+                 created_at=?13, updated_at=?14, forwards=?15, startup_tasks=?16"#,
             params![
                 c.id, c.name, c.host, c.port, c.username, c.description, c.icon, c.color,
                 serde_json::to_string(&c.tags).unwrap(), c.folder, c.auth_method.as_str(), c.key_path,
                 c.created_at, c.updated_at, serde_json::to_string(&c.forwards).unwrap(),
+                serde_json::to_string(&c.startup_tasks).unwrap(),
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -434,6 +435,7 @@ mod tests {
             key_path: None,
             jump_host_id: None,
             forwards: vec![],
+            startup_tasks: vec![],
             created_at: "2026-12-01T00:00:00+00:00".into(),
             updated_at: updated.into(),
         }

@@ -54,6 +54,7 @@ pub(crate) fn row_to_connection(row: &rusqlite::Row) -> rusqlite::Result<Connect
         key_path: row.get("key_path")?,
         jump_host_id: row.get("jump_host_id")?,
         forwards: serde_json::from_str(&row.get::<_, String>("forwards")?).unwrap_or_default(),
+        startup_tasks: serde_json::from_str(&row.get::<_, String>("startup_tasks")?).unwrap_or_default(),
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
@@ -173,12 +174,12 @@ pub fn connections_save(db: tauri::State<Db>, mut connection: Connection) -> Res
     conn.execute(
         r#"INSERT INTO connections
             (id, name, host, port, username, description, icon, color, tags, folder,
-             auth_method, key_path, created_at, updated_at, jump_host_id, forwards)
-           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)
+             auth_method, key_path, created_at, updated_at, jump_host_id, forwards, startup_tasks)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)
            ON CONFLICT(id) DO UPDATE SET
              name=?2, host=?3, port=?4, username=?5, description=?6, icon=?7, color=?8,
              tags=?9, folder=?10, auth_method=?11, key_path=?12, updated_at=?14,
-             jump_host_id=?15, forwards=?16"#,
+             jump_host_id=?15, forwards=?16, startup_tasks=?17"#,
         params![
             connection.id,
             connection.name,
@@ -196,6 +197,7 @@ pub fn connections_save(db: tauri::State<Db>, mut connection: Connection) -> Res
             connection.updated_at,
             connection.jump_host_id,
             serde_json::to_string(&connection.forwards).unwrap(),
+            serde_json::to_string(&connection.startup_tasks).unwrap(),
         ],
     )
     .map_err(|e| e.to_string())?;

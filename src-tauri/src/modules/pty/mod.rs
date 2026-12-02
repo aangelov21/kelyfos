@@ -373,9 +373,15 @@ pub async fn pty_open(
             Some(id) => Some(storage::get_connection(&db, id)?),
             None => None,
         };
-        let startup_tasks: Vec<StartupTask> = storage::get_terminal(&db, &terminal_id)
-            .map(|t| t.startup_tasks)
-            .unwrap_or_default();
+        // The host's commands first (they set the session up), then the
+        // terminal's own (what this tab is for).
+        let mut startup_tasks: Vec<StartupTask> =
+            conn.as_ref().map(|c| c.startup_tasks.clone()).unwrap_or_default();
+        startup_tasks.extend(
+            storage::get_terminal(&db, &terminal_id)
+                .map(|t| t.startup_tasks)
+                .unwrap_or_default(),
+        );
         let vars = variables::resolve(&db, workspace_id.as_deref(), Some(&terminal_id));
         // Opt-out, not opt-in: the integration writes nothing the user owns, so
         // the only reason to refuse it is a shell setup it upsets.
@@ -1137,6 +1143,7 @@ mod tests {
             key_path: key_path.map(String::from),
             jump_host_id: None,
             forwards: vec![],
+            startup_tasks: vec![],
             created_at: String::new(),
             updated_at: String::new(),
         }

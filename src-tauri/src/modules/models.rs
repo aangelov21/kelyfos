@@ -30,6 +30,10 @@ pub struct Connection {
     /// as the session is.
     #[serde(default)]
     pub forwards: Vec<PortForward>,
+    /// Typed after login every time this host opens, before the terminal's
+    /// own startup tasks: what a preset used to be for, kept on the host.
+    #[serde(default)]
+    pub startup_tasks: Vec<StartupTask>,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
@@ -567,6 +571,7 @@ mod tests {
             key_path: Some("/k/id;calc".into()),
             jump_host_id: None,
             forwards: vec![],
+            startup_tasks: vec![],
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -599,6 +604,7 @@ mod tests {
             key_path: None,
             jump_host_id: None,
             forwards,
+            startup_tasks: vec![],
             created_at: String::new(),
             updated_at: String::new(),
         }

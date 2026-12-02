@@ -3723,3 +3723,25 @@ textarea.agent-message {
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* ---------- Presets dialog ---------- */
+
+.preset-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.preset-row .host-text {
+  flex: 1;
+  min-width: 0;
+}

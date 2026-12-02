@@ -3,14 +3,13 @@ import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 
 import { CONNECTION_DRAG_TYPE, setDraggedConnection } from "../../lib/dragConnection";
-import { PRESET_DRAG_TYPE, setDraggedPreset } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
 import { goToConnection, openConnectionTerminal, openHostFiles } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
 import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
-import type { Connection, Preset, Snippet, Team, Workspace } from "../../lib/types";
+import type { Connection, Snippet, Team, Workspace } from "../../lib/types";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { aggregateStatus } from "../../lib/agentStatus";
 import { pickFolderAsSpace } from "../../lib/newSpace";
@@ -42,9 +41,8 @@ import { ConfirmDialog, type ConfirmRequest } from "../common/ConfirmDialog";
 import { ContextMenu, MenuItem } from "../common/ContextMenu";
 import { QUICK_SEARCH_HINT } from "../common/QuickSearch";
 import { ScrollArea } from "../common/ScrollArea";
-import { TagChip } from "../common/TagChip";
 import { ConnectionDialog } from "../dialogs/ConnectionDialog";
-import { PresetDialog } from "../dialogs/PresetDialog";
+import { PresetsDialog } from "../dialogs/PresetsDialog";
 import { SnippetDialog } from "../dialogs/SnippetDialog";
 import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
 import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
@@ -63,14 +61,6 @@ function ConnectionsIcon() {
   return (
     <svg viewBox="0 -960 960 960" width="14" height="14" fill="currentColor" aria-hidden>
       <path d="M55.39-150.77v-60h849.22v60H55.39Zm116.92-100q-30.31 0-51.31-21-21-21-21-51.31v-415.38q0-30.31 21-51.31 21-21 51.31-21h615.38q30.31 0 51.31 21 21 21 21 51.31v415.38q0 30.31-21 51.31-21 21-51.31 21H172.31Zm0-60h615.38q4.62 0 8.46-3.84 3.85-3.85 3.85-8.47v-415.38q0-4.62-3.85-8.46-3.84-3.85-8.46-3.85H172.31q-4.62 0-8.46 3.85-3.85 3.84-3.85 8.46v415.38q0 4.62 3.85 8.47 3.84 3.84 8.46 3.84Zm-12.31 0v-440 440Z" />
-    </svg>
-  );
-}
-
-function PresetsIcon() {
-  return (
-    <svg viewBox="0 -960 960 960" width="14" height="14" fill="currentColor" aria-hidden>
-      <path d="M584.62-120q-27.62 0-46.12-18.5Q520-157 520-184.62v-150.76q0-27.62 18.5-46.12Q557-400 584.62-400h230.76q27.62 0 46.12 18.5Q880-363 880-335.38v150.76q0 27.62-18.5 46.12Q843-120 815.38-120H584.62Zm0-40h230.76q10.77 0 17.7-6.92 6.92-6.93 6.92-17.7v-150.76q0-10.77-6.92-17.7-6.93-6.92-17.7-6.92H584.62q-10.77 0-17.7 6.92-6.92 6.93-6.92 17.7v150.76q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92ZM443.85-386q-28.39-10.92-46.66-36.15-18.27-25.23-18.27-57.85 0-41.85 29.08-70.92Q437.08-580 478.92-580q40.48 0 69.09 27.54 28.61 27.54 30.91 67.08h-9.69q-8.69.76-15.88 1.88-7.2 1.12-14.66 3.35v-1.62Q537.92-506 520.54-523q-17.39-17-42-17-24.62 0-42.12 17.5-17.5 17.5-17.5 42.25 0 20.79 11.73 36.14 11.73 15.34 29.43 21.11-5.85 8.54-9.77 17.54-3.93 9-6.46 19.46Zm35.07-94Zm-73.54 360-14.46-115.69q-19.15-5.77-41.42-18.16-22.27-12.38-37.88-26.53L204.92-235l-74.61-130 92.23-69.54q-1.77-10.84-2.92-22.34-1.16-11.5-1.16-21.97 0-10.46 1.16-21.57 1.15-11.12 2.92-25.04L130.31-595l74.61-128.46 105.93 44.61q17.92-14.92 38.77-26.92 20.84-12 40.53-18.54L405.38-840h149.24l14.46 116.46q23 8.08 40.65 18.54 17.65 10.46 36.35 26.15l109-44.61L829.69-595l-95.31 71.85q3.31 12.38 3.7 22.73.38 10.34.38 20.42h-41.54q-.23-17.46-2.23-30.81-2-13.34-6-27.88L777.77-606 738-674l-102.08 42.77q-18.15-19.92-47.73-37.35-29.57-17.42-55.96-23.11L520-800h-79.77l-12.46 107.54q-30.23 6.46-55.58 20.81-25.34 14.34-50.42 39.42L222-674l-39.77 68L269-541.23q-5 13.46-7 29.23t-2 32.56q0 15.81 2 30.62 2 14.82 6.23 29.05l-86 65.77L222-286l99-42q24 24.23 54.38 40.08 30.39 15.84 64.62 23.15V-120h-34.62Zm73.54-360ZM700-260Z" />
     </svg>
   );
 }
@@ -266,8 +256,6 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const duplicateConnection = useConnectionsStore((s) => s.duplicate);
 
   const presets = usePresetsStore((s) => s.presets);
-  const removePreset = usePresetsStore((s) => s.remove);
-  const duplicatePreset = usePresetsStore((s) => s.duplicate);
 
   const snippets = useSnippetsStore((s) => s.snippets);
   const removeSnippet = useSnippetsStore((s) => s.remove);
@@ -309,8 +297,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const [editConnection, setEditConnection] = useState<Connection | null>(null);
   const [creatingConnection, setCreatingConnection] = useState(false);
   const [importingConfig, setImportingConfig] = useState(false);
-  const [editPreset, setEditPreset] = useState<Preset | null>(null);
-  const [creatingPreset, setCreatingPreset] = useState(false);
+  const [managingPresets, setManagingPresets] = useState(false);
   const [editSnippet, setEditSnippet] = useState<Snippet | null>(null);
   // Recipients ticked when the message dialog opens; null when it is closed.
   const [messaging, setMessaging] = useState<string[] | null>(null);
@@ -409,17 +396,6 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
     noticeTimer.current = window.setTimeout(() => setSnippetNotice(""), 3500);
   };
 
-  const filteredPresets = useMemo(() => {
-    const q = wsSearch.toLowerCase();
-    return presets
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.tags.some((t) => t.toLowerCase().includes(q))
-      )
-      .sort(byName);
-  }, [presets, wsSearch]);
-
   const connectionFolders = useMemo(
     () => groupByFolder(filteredConnections),
     [filteredConnections]
@@ -486,6 +462,11 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
         { label: "Connect", onClick: () => goToConnection(c) },
         { label: "Open new session", onClick: () => openConnectionTerminal(c) },
         { label: "Open files (sftp)", onClick: () => openHostFiles(c) },
+        // This host's presets, by name: what the Presets list was mostly for.
+        ...presets
+          .filter((p) => p.connectionId === c.id)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((p) => ({ label: `Open “${p.name}”`, onClick: () => openPresetTerminal(p) })),
         { label: "Edit…", onClick: () => setEditConnection(c) },
         { label: "Duplicate", onClick: () => duplicateConnection(c.id) },
         { separator: true, label: "" },
@@ -516,31 +497,6 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               onConfirm: () => removeConnection(c.id),
             });
           },
-        },
-      ],
-    });
-  };
-
-  const presetMenu = (e: React.MouseEvent, p: Preset) => {
-    e.preventDefault();
-    setMenu({
-      x: e.clientX,
-      y: e.clientY,
-      items: [
-        { label: "Open terminal", onClick: () => openPresetTerminal(p) },
-        { label: "Edit…", onClick: () => setEditPreset(p) },
-        { label: "Duplicate", onClick: () => duplicatePreset(p.id) },
-        { separator: true, label: "" },
-        {
-          label: "Delete",
-          danger: true,
-          onClick: () =>
-            setConfirming({
-              title: "Delete preset",
-              message: `Delete preset "${p.name}"?`,
-              detail: "Terminals already opened from it are not affected.",
-              onConfirm: () => removePreset(p.id),
-            }),
         },
       ],
     });
@@ -644,6 +600,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
             ]
           : []),
         { separator: true, label: "" },
+        { label: "Presets…", onClick: () => setManagingPresets(true) },
         { label: "Default SSH key and shell…", onClick: () => onOpenSettings("terminal") },
         { label: "Backup and restore…", onClick: () => onOpenSettings("advanced") },
       ],
@@ -963,15 +920,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           }}
         />
       )}
-      {(creatingPreset || editPreset) && (
-        <PresetDialog
-          preset={editPreset}
-          onClose={() => {
-            setCreatingPreset(false);
-            setEditPreset(null);
-          }}
-        />
-      )}
+      {managingPresets && <PresetsDialog onClose={() => setManagingPresets(false)} />}
     </>
   );
 
@@ -1245,50 +1194,6 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           <div className="sidebar-item sidebar-empty" role="status">{snippetNotice}</div>
         )}
 
-        <div className="sidebar-section-title">
-          <span className="section-label">
-            <PresetsIcon />
-            Presets
-          </span>
-          <button title="New preset" onClick={() => setCreatingPreset(true)}>＋</button>
-        </div>
-        {filteredPresets.map((p) => (
-          <div
-            key={p.id}
-            className={`sidebar-item${p.tags.length ? " has-tags" : ""}`}
-            draggable
-            onDragStart={(e) => {
-              setDraggedPreset(p);
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData(PRESET_DRAG_TYPE, p.id);
-              e.dataTransfer.setData("text/plain", p.name);
-              e.dataTransfer.setDragImage(makeDragImage(p.name), 16, 18);
-            }}
-            onDragEnd={() => {
-              setDraggedPreset(null);
-              dragImageRef.current?.remove();
-              dragImageRef.current = null;
-            }}
-            onDoubleClick={() => openPresetTerminal(p)}
-            onContextMenu={(e) => presetMenu(e, p)}
-            title={p.name}
-          >
-            <span className="item-main">
-              <span className="dot" />
-              <span className="item-name">{p.name}</span>
-            </span>
-            {p.tags.length > 0 && (
-              <span className="item-tags">
-                {p.tags.map((t) => (
-                  <TagChip key={t} tag={t} />
-                ))}
-              </span>
-            )}
-          </div>
-        ))}
-        {filteredPresets.length === 0 && wsSearch && (
-          <div className="sidebar-item sidebar-empty">No matching presets</div>
-        )}
         </>
         )}
       </ScrollArea>

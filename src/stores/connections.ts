@@ -19,6 +19,7 @@ export function emptyConnection(): Connection {
     keyPath: null,
     jumpHostId: null,
     forwards: [],
+    startupTasks: [],
     createdAt: "",
     updatedAt: "",
   };
