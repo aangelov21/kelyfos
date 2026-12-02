@@ -98,3 +98,23 @@ export function agentRows(
   }
   return rows;
 }
+
+/**
+ * Pinned items first, in the order they were pinned, then the rest in the
+ * order given. A pin whose item is gone (a deleted space, a closed terminal)
+ * is skipped, not shown empty, and comes back into effect if the item does.
+ */
+export function pinnedFirst<T>(items: T[], pinned: string[], idOf: (item: T) => string) {
+  const byId = new Map(items.map((item) => [idOf(item), item]));
+  const head = pinned.flatMap((id) => {
+    const item = byId.get(id);
+    return item ? [item] : [];
+  });
+  const pinnedSet = new Set(pinned);
+  return { pinned: head, rest: items.filter((item) => !pinnedSet.has(idOf(item))) };
+}
+
+/** The list with `id` added at the end, or removed if it was there. */
+export function togglePin(pinned: string[], id: string) {
+  return pinned.includes(id) ? pinned.filter((x) => x !== id) : [...pinned, id];
+}

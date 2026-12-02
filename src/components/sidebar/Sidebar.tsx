@@ -14,7 +14,15 @@ import type { Connection, Preset, Snippet, Workspace } from "../../lib/types";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { aggregateStatus } from "../../lib/agentStatus";
 import { pickFolderAsSpace } from "../../lib/newSpace";
-import { agentRows, isSpace, spaceColor, type AgentGroup, type AgentRow } from "../../lib/spaces";
+import {
+  agentRows,
+  isSpace,
+  pinnedFirst,
+  spaceColor,
+  togglePin,
+  type AgentGroup,
+  type AgentRow,
+} from "../../lib/spaces";
 import { useBranches } from "../../lib/useBranches";
 import { getWorkspace, whenWorkspaceReady } from "../../lib/workspaceHandles";
 import { useSnippetsStore } from "../../stores/snippets";
@@ -117,6 +125,15 @@ function AgentsIcon() {
   );
 }
 
+/** A pin: this row stays at the top of its list. */
+function PinIcon() {
+  return (
+    <svg className="pin-mark" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-label="Pinned">
+      <path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z" />
+    </svg>
+  );
+}
+
 /** A speech bubble: write to an agent. */
 function MessageIcon() {
   return (
@@ -136,7 +153,7 @@ function GearIcon() {
 }
 
 /** Waiting first: it is the one group that stays stuck until somebody acts. */
-const AGENT_GROUPS: { group: AgentGroup; label: string }[] = [
+const AGENT_GROUPS: { group: AgentGroup | "pinned"; label: string }[] = [
   { group: "waiting", label: "Waiting for you" },
   { group: "working", label: "Working" },
   { group: "idle", label: "Idle" },
@@ -268,6 +285,8 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   // Recipients ticked when the message dialog opens; null when it is closed.
   const [messaging, setMessaging] = useState<string[] | null>(null);
   const queuedMessages = useAgentMessagesStore((s) => s.queued);
+  const pinnedSpaces = useSettingsStore((s) => s.ui.pinnedSpaces ?? []);
+  const pinnedAgents = useSettingsStore((s) => s.ui.pinnedAgents ?? []);
   const [creatingSnippet, setCreatingSnippet] = useState(false);
   // Said under the section for a moment when there is no terminal to send to;
   // a snippet that silently does nothing reads as broken.
@@ -398,6 +417,10 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       y: e.clientY,
       items: [
         { label: "Open", onClick: () => openWorkspace(w.id) },
+        {
+          label: pinnedSpaces.includes(w.id) ? "Unpin" : "Pin to top",
+          onClick: () => setUi({ pinnedSpaces: togglePin(pinnedSpaces, w.id) }),
+        },
         { label: "Edit…", onClick: () => setEditWorkspace(w) },
         { label: "Duplicate", onClick: () => duplicateWorkspace(w.id) },
         { label: "Export…", onClick: () => exportWorkspace(w) },
@@ -562,6 +585,27 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
     hostsAreaWs && openIds.includes(hostsAreaWs.id) ? noticeOf([hostsAreaWs.id]) : null;
 
   const agentQuery = wsSearch.toLowerCase();
+  // Pinned spaces lead, then the rest alphabetically (filteredWorkspaces is
+  // sorted by name already). The rail shows the same order.
+  const spaceOrder = pinnedFirst(filteredWorkspaces, pinnedSpaces, (w) => w.id);
+  const orderedSpaces = [...spaceOrder.pinned, ...spaceOrder.rest];
+
+  const agentMenu = (e: React.MouseEvent, r: AgentRow) => {
+    e.preventDefault();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: "Go to its tab", onClick: () => goToTerminal(r) },
+        { label: "Message…", onClick: () => setMessaging([r.terminalId]) },
+        {
+          label: pinnedAgents.includes(r.terminalId) ? "Unpin" : "Pin to top",
+          onClick: () => setUi({ pinnedAgents: togglePin(pinnedAgents, r.terminalId) }),
+        },
+      ],
+    });
+  };
+
   const shownAgents = agentQuery
     ? agentList.filter(
         (r) =>
@@ -590,7 +634,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           <button title="New space" onClick={() => setCreatingWorkspace(true)}>＋</button>
         </span>
       </div>
-      {filteredWorkspaces.map((w) => {
+      {orderedSpaces.map((w) => {
         const count = byWorkspace[w.id]?.length ?? 0;
         return (
           <div
@@ -614,6 +658,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               {w.name.trim().charAt(0).toUpperCase() || "?"}
             </span>
             <span className="item-name">{w.name}</span>
+            {pinnedSpaces.includes(w.id) && <PinIcon />}
             {branches[w.id] && <span className="space-branch">{branches[w.id]}</span>}
             {/* Only a space with terminals open has a state worth a dot. */}
             {count > 0 && <span className={`status-dot ${workspaceDot(w)}`} />}
@@ -647,8 +692,12 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               {agentQuery ? "No matching agents" : "No Claude sessions running"}
             </div>
           )}
-          {AGENT_GROUPS.map(({ group, label }) => {
-            const list = shownAgents.filter((r) => r.group === group);
+          {[{ group: "pinned" as const, label: "Pinned" }, ...AGENT_GROUPS].map(({ group, label }) => {
+            const agentOrder = pinnedFirst(shownAgents, pinnedAgents, (r) => r.terminalId);
+            const list =
+              group === "pinned"
+                ? agentOrder.pinned
+                : agentOrder.rest.filter((r) => r.group === group);
             if (!list.length) return null;
             return (
               <div key={group}>
@@ -661,6 +710,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
                     key={r.terminalId}
                     className="sidebar-item agent-item"
                     onClick={() => goToTerminal(r)}
+                    onContextMenu={(e) => agentMenu(e, r)}
                     title={[r.tooltip, `${r.title}\n${r.place}`].filter(Boolean).join("\n")}
                   >
                     <span className={`status-dot ${r.status}`} />
@@ -818,7 +868,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
             ))
           ) : (
           <>
-          {filteredWorkspaces.map((w) => (
+          {orderedSpaces.map((w) => (
             <div
               key={w.id}
               className={`rail-item${w.id === activeId ? " active" : ""}`}
