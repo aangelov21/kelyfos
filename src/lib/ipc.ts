@@ -9,6 +9,7 @@ import type {
   Preset,
   SessionStats,
   Snippet,
+  Team,
   SshConfigScan,
   TerminalDef,
   Variable,
@@ -52,6 +53,12 @@ export const ipc = {
   snippetsList: () => invoke<Snippet[]>("snippets_list"),
   snippetsSave: (snippet: Snippet) => invoke<Snippet>("snippets_save", { snippet }),
   snippetsDelete: (id: string) => invoke<void>("snippets_delete", { id }),
+
+  teamsList: () => invoke<Team[]>("teams_list"),
+  teamsSave: (team: Team) => invoke<Team>("teams_save", { team }),
+  teamsDelete: (id: string) => invoke<void>("teams_delete", { id }),
+  /** The last thing an agent said, read from its transcript. */
+  claudeLastMessage: (path: string) => invoke<string | null>("claude_last_message", { path }),
   /** Snapshots a preset's variables onto a newly created terminal. */
   presetCopyVariables: (presetId: string, terminalId: string) =>
     invoke<void>("preset_copy_variables", { presetId, terminalId }),

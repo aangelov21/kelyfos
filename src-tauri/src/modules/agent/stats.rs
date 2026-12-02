@@ -555,6 +555,75 @@ fn claude_session_stats_now(path: String) -> Option<SessionStats> {
     build(&path, totals)
 }
 
+/// How much of a transcript's end is read for its last answer. An answer is
+/// near the end by definition; a whole 27 MB file is not worth reading for it.
+const LAST_MESSAGE_TAIL: u64 = 2 * 1024 * 1024;
+
+/// The cap on what is returned. The text goes to another agent's prompt, where
+/// a very long answer would crowd out the instructions around it.
+const LAST_MESSAGE_MAX_CHARS: usize = 12_000;
+
+/// The text of the last assistant message in a transcript's lines, if any.
+/// A tool call or an empty message is skipped: the answer is the last thing
+/// Claude said in words.
+fn last_assistant_text(text: &str) -> Option<String> {
+    for line in text.lines().rev() {
+        let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue; // the first line of a tail read is usually cut in half
+        };
+        if entry.get("type").and_then(|t| t.as_str()) != Some("assistant") {
+            continue;
+        }
+        let Some(blocks) = entry.pointer("/message/content").and_then(|c| c.as_array()) else {
+            continue;
+        };
+        let said: Vec<&str> = blocks
+            .iter()
+            .filter(|b| b.get("type").and_then(|t| t.as_str()) == Some("text"))
+            .filter_map(|b| b.get("text").and_then(|t| t.as_str()))
+            .filter(|t| !t.trim().is_empty())
+            .collect();
+        if said.is_empty() {
+            continue;
+        }
+        let joined = said.join("\n\n");
+        return Some(match joined.char_indices().nth(LAST_MESSAGE_MAX_CHARS) {
+            Some((cut, _)) => format!("{}\n\n[cut at {LAST_MESSAGE_MAX_CHARS} characters]", &joined[..cut]),
+            None => joined,
+        });
+    }
+    None
+}
+
+/// The last thing a session's Claude said, for passing on to another agent.
+/// Only a transcript under ~/.claude/projects can be read: the path arrives
+/// from the frontend, and this is a command that returns file contents.
+#[tauri::command]
+pub async fn claude_last_message(path: String) -> Result<Option<String>, String> {
+    crate::modules::blocking(move || claude_last_message_now(path))
+        .await
+        .unwrap_or(Ok(None))
+}
+
+fn claude_last_message_now(path: String) -> Result<Option<String>, String> {
+    let root = projects_dir()
+        .and_then(|d| d.canonicalize().ok())
+        .ok_or("Claude's projects folder was not found.")?;
+    let file = PathBuf::from(&path)
+        .canonicalize()
+        .map_err(|_| "That transcript no longer exists.".to_string())?;
+    if !file.starts_with(&root) || file.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+        return Err("Only Claude's own transcripts can be read.".into());
+    }
+    let mut f = std::fs::File::open(&file).map_err(|e| e.to_string())?;
+    let len = f.metadata().map_err(|e| e.to_string())?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(LAST_MESSAGE_TAIL)))
+        .map_err(|e| e.to_string())?;
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    Ok(last_assistant_text(&String::from_utf8_lossy(&buf)))
+}
+
 /// Sessions Claude has recorded for a working directory, newest first.
 #[tauri::command]
 pub async fn claude_sessions(cwd: String, limit: Option<usize>) -> Vec<SessionStats> {
@@ -899,5 +968,23 @@ mod tests {
         assert_eq!(totals_for(&path).unwrap().user_messages, 1);
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_last_answer_is_the_last_text_claude_wrote() {
+        let lines = [
+            r#"{"type":"user","message":{"role":"user","content":"port the cart"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"First answer."}]}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Done: the cart now calls billing-api."},{"type":"tool_use","name":"Bash"}]}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Edit"}]}}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result"}]}}"#,
+        ];
+        // The cut first line of a tail read is skipped, not an error.
+        let text = format!("{{\"type\":\"assis\n{}", lines.join("\n"));
+        assert_eq!(
+            super::last_assistant_text(&text).as_deref(),
+            Some("Done: the cart now calls billing-api.")
+        );
+        assert_eq!(super::last_assistant_text(lines[0]), None);
     }
 }

@@ -10,7 +10,7 @@ import { openPresetTerminal } from "../../lib/openPreset";
 import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
-import type { Connection, Preset, Snippet, Workspace } from "../../lib/types";
+import type { Connection, Preset, Snippet, Team, Workspace } from "../../lib/types";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { aggregateStatus } from "../../lib/agentStatus";
 import { pickFolderAsSpace } from "../../lib/newSpace";
@@ -28,6 +28,9 @@ import { getWorkspace, whenWorkspaceReady } from "../../lib/workspaceHandles";
 import { useSnippetsStore } from "../../stores/snippets";
 import { useAgentMessagesStore } from "../../stores/agentMessages";
 import { AgentMessageDialog } from "../dialogs/AgentMessageDialog";
+import { TeamDialog } from "../dialogs/TeamDialog";
+import { TeamPanel } from "../dialogs/TeamPanel";
+import { useTeamsStore } from "../../stores/teams";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { usePresetsStore } from "../../stores/presets";
@@ -134,6 +137,18 @@ function PinIcon() {
   );
 }
 
+/** Three heads: agents working together. */
+function TeamsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="8" r="3" />
+      <circle cx="5" cy="10" r="2.2" />
+      <circle cx="19" cy="10" r="2.2" />
+      <path d="M7 19a5 5 0 0 1 10 0M1.5 18a3.6 3.6 0 0 1 5-3.2M22.5 18a3.6 3.6 0 0 0-5-3.2" />
+    </svg>
+  );
+}
+
 /** A speech bubble: write to an agent. */
 function MessageIcon() {
   return (
@@ -158,6 +173,9 @@ const AGENT_GROUPS: { group: AgentGroup | "pinned"; label: string }[] = [
   { group: "working", label: "Working" },
   { group: "idle", label: "Idle" },
 ];
+
+/** One shared empty list for the pin selectors; see NO_ENTRIES in TeamPanel. */
+const NO_PINS: string[] = [];
 
 /** Statuses worth a dot on the other mode's switch: something over there is
  *  waiting to be looked at. */
@@ -285,8 +303,13 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   // Recipients ticked when the message dialog opens; null when it is closed.
   const [messaging, setMessaging] = useState<string[] | null>(null);
   const queuedMessages = useAgentMessagesStore((s) => s.queued);
-  const pinnedSpaces = useSettingsStore((s) => s.ui.pinnedSpaces ?? []);
-  const pinnedAgents = useSettingsStore((s) => s.ui.pinnedAgents ?? []);
+  const pinnedSpaces = useSettingsStore((s) => s.ui.pinnedSpaces ?? NO_PINS);
+  const pinnedAgents = useSettingsStore((s) => s.ui.pinnedAgents ?? NO_PINS);
+  const teams = useTeamsStore((s) => s.teams);
+  const removeTeam = useTeamsStore((s) => s.remove);
+  const [editTeam, setEditTeam] = useState<Team | null>(null);
+  const [creatingTeam, setCreatingTeam] = useState(false);
+  const [openTeamId, setOpenTeamId] = useState<string | null>(null);
   const [creatingSnippet, setCreatingSnippet] = useState(false);
   // Said under the section for a moment when there is no terminal to send to;
   // a snippet that silently does nothing reads as broken.
@@ -606,6 +629,32 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
     });
   };
 
+  const teamMenu = (e: React.MouseEvent, t: Team) => {
+    e.preventDefault();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: "Open", onClick: () => setOpenTeamId(t.id) },
+        { label: "Edit…", onClick: () => setEditTeam(t) },
+        { separator: true, label: "" },
+        {
+          label: "Delete",
+          danger: true,
+          onClick: () =>
+            setConfirming({
+              title: "Delete team",
+              message: `Delete team "${t.name}"?`,
+              detail: "Its agents and their terminals are not touched.",
+              onConfirm: () => {
+                removeTeam(t.id).catch(() => {});
+              },
+            }),
+        },
+      ],
+    });
+  };
+
   const shownAgents = agentQuery
     ? agentList.filter(
         (r) =>
@@ -741,6 +790,48 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           })}
         </>
       )}
+
+      {/* Teams: agents across spaces working on one task. Shown where Claude
+          is, like the agents list. */}
+      {(claudeInstalled || teams.length > 0) && (
+        <>
+          <div className="sidebar-section-title">
+            <span className="section-label">
+              <TeamsIcon />
+              Teams
+            </span>
+            <button title="New team" onClick={() => setCreatingTeam(true)}>＋</button>
+          </div>
+          {teams.map((t) => {
+            const statuses = t.members.flatMap((m) =>
+              agentList.filter((a) => a.terminalId === m.terminalId).map((a) => a.status)
+            );
+            return (
+              <div
+                key={t.id}
+                className="sidebar-item agent-item"
+                onClick={() => setOpenTeamId(t.id)}
+                onContextMenu={(e) => teamMenu(e, t)}
+                title={t.members.map((m) => m.role || "Agent").join(", ")}
+              >
+                <span className={`status-dot ${statuses.length ? aggregateStatus(statuses) : "idle"}`} />
+                <span className="host-text">
+                  <span className="item-name">{t.name}</span>
+                  <span className="host-address">
+                    {t.members.length} agent{t.members.length === 1 ? "" : "s"}
+                    {t.rules.length ? ` · ${t.rules.length} rule${t.rules.length === 1 ? "" : "s"}` : ""}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+          {teams.length === 0 && (
+            <div className="sidebar-item sidebar-empty">
+              Group agents that work on one task
+            </div>
+          )}
+        </>
+      )}
     </>
   );
 
@@ -798,6 +889,25 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
             setCreatingConnection(false);
             setEditConnection(null);
           }}
+        />
+      )}
+      {(creatingTeam || editTeam) && (
+        <TeamDialog
+          team={editTeam}
+          agents={agentList}
+          onSaved={(t) => setOpenTeamId(t.id)}
+          onClose={() => {
+            setCreatingTeam(false);
+            setEditTeam(null);
+          }}
+        />
+      )}
+      {openTeamId && !editTeam && teams.some((t) => t.id === openTeamId) && (
+        <TeamPanel
+          team={teams.find((t) => t.id === openTeamId)!}
+          agents={agentList}
+          onEdit={() => setEditTeam(teams.find((t) => t.id === openTeamId) ?? null)}
+          onClose={() => setOpenTeamId(null)}
         />
       )}
       {messaging && (

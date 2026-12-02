@@ -3230,3 +3230,102 @@ textarea.agent-message {
   color: var(--accent);
   opacity: 0.8;
 }
+
+/* ---------- Agent teams ---------- */
+
+.team-member {
+  display: grid;
+  gap: 4px;
+}
+
+.team-role {
+  margin-left: 28px;
+  width: calc(100% - 28px);
+}
+
+.team-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.team-rule-arrow {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.team-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.team-chip input {
+  margin: 0;
+}
+
+.team-chip.on {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.team-timeline {
+  display: grid;
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  padding-right: 4px;
+}
+
+.team-entry {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+}
+
+.team-entry.sent {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.team-entry.note {
+  background: transparent;
+  border-style: dashed;
+}
+
+.team-entry-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.team-entry-time {
+  font-weight: 400;
+}
+
+.team-entry-text {
+  white-space: pre-wrap;
+  font-size: 13px;
+  max-height: 220px;
+  overflow-y: auto;
+}

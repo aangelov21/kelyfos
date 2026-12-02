@@ -83,6 +83,19 @@ CREATE TABLE IF NOT EXISTS snippets (
   updated_at TEXT NOT NULL
 );
 
+-- Agent teams. New as a whole, so SCHEMA alone creates it everywhere.
+-- Members and rules are JSON: they name terminals, and a terminal deleted
+-- later simply stops matching, as a snippet's deleted target does.
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  members TEXT NOT NULL DEFAULT '[]',
+  rules TEXT NOT NULL DEFAULT '[]',
+  max_rounds INTEGER NOT NULL DEFAULT 6,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS variables (
   id TEXT PRIMARY KEY,
   scope TEXT NOT NULL,
@@ -454,6 +467,7 @@ mod tests {
                 "presets",
                 "settings",
                 "snippets",
+                "teams",
                 "terminals",
                 "variables",
                 "workspaces"

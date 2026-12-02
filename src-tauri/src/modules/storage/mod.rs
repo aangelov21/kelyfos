@@ -462,6 +462,141 @@ pub fn snippets_delete(db: tauri::State<Db>, id: String) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Teams ----------
+
+fn row_to_team(row: &rusqlite::Row) -> rusqlite::Result<Team> {
+    Ok(Team {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        members: serde_json::from_str(&row.get::<_, String>("members")?).unwrap_or_default(),
+        rules: serde_json::from_str(&row.get::<_, String>("rules")?).unwrap_or_default(),
+        max_rounds: row.get("max_rounds")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+    })
+}
+
+#[tauri::command]
+pub fn teams_list(db: tauri::State<Db>) -> Result<Vec<Team>, String> {
+    let conn = db.0.lock().unwrap();
+    let mut stmt = conn
+        .prepare("SELECT * FROM teams ORDER BY name COLLATE NOCASE")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], row_to_team).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+/// What a team may be saved as: a name, each terminal once, rules only between
+/// members and never from an agent to itself, and a bounded number of rounds.
+fn normalize_team(team: &mut Team) -> Result<(), String> {
+    team.name = team.name.trim().to_string();
+    if team.name.is_empty() {
+        return Err("A team needs a name.".into());
+    }
+    let mut seen = std::collections::HashSet::new();
+    team.members.retain(|m| !m.terminal_id.is_empty() && seen.insert(m.terminal_id.clone()));
+    for m in &mut team.members {
+        m.role = m.role.trim().to_string();
+    }
+    let ids: std::collections::HashSet<_> = team.members.iter().map(|m| m.terminal_id.clone()).collect();
+    let mut rules = Vec::new();
+    for r in team.rules.drain(..) {
+        if r.from != r.to && ids.contains(&r.from) && ids.contains(&r.to) && !rules.contains(&r) {
+            rules.push(r);
+        }
+    }
+    team.rules = rules;
+    team.max_rounds = team.max_rounds.clamp(1, MAX_TEAM_ROUNDS);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn teams_save(db: tauri::State<Db>, mut team: Team) -> Result<Team, String> {
+    normalize_team(&mut team)?;
+    let conn = db.0.lock().unwrap();
+    if team.id.is_empty() {
+        team.id = uuid::Uuid::new_v4().to_string();
+        team.created_at = now();
+    }
+    team.updated_at = now();
+    if team.created_at.is_empty() {
+        team.created_at = team.updated_at.clone();
+    }
+    conn.execute(
+        r#"INSERT INTO teams (id, name, members, rules, max_rounds, created_at, updated_at)
+           VALUES (?1,?2,?3,?4,?5,?6,?7)
+           ON CONFLICT(id) DO UPDATE SET
+             name=?2, members=?3, rules=?4, max_rounds=?5, updated_at=?7"#,
+        params![
+            team.id,
+            team.name,
+            serde_json::to_string(&team.members).unwrap(),
+            serde_json::to_string(&team.rules).unwrap(),
+            team.max_rounds,
+            team.created_at,
+            team.updated_at,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(team)
+}
+
+#[tauri::command]
+pub fn teams_delete(db: tauri::State<Db>, id: String) -> Result<(), String> {
+    let conn = db.0.lock().unwrap();
+    conn.execute("DELETE FROM teams WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod team_tests {
+    use super::normalize_team;
+    use crate::modules::models::{Team, TeamMember, TeamRule, MAX_TEAM_ROUNDS};
+
+    fn member(id: &str) -> TeamMember {
+        TeamMember { terminal_id: id.into(), role: format!(" {id} role ") }
+    }
+
+    #[test]
+    fn a_team_is_cleaned_before_it_is_saved() {
+        let mut t = Team {
+            id: String::new(),
+            name: "  Port the cart  ".into(),
+            members: vec![member("a"), member("b"), member("a"), member("")],
+            rules: vec![
+                TeamRule { from: "a".into(), to: "b".into() },
+                TeamRule { from: "a".into(), to: "b".into() },
+                TeamRule { from: "a".into(), to: "a".into() },
+                TeamRule { from: "a".into(), to: "gone".into() },
+            ],
+            max_rounds: 500,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        normalize_team(&mut t).unwrap();
+        assert_eq!(t.name, "Port the cart");
+        assert_eq!(t.members.len(), 2);
+        assert_eq!(t.members[0].role, "a role");
+        assert_eq!(t.rules, vec![TeamRule { from: "a".into(), to: "b".into() }]);
+        assert_eq!(t.max_rounds, MAX_TEAM_ROUNDS);
+    }
+
+    #[test]
+    fn a_team_needs_a_name() {
+        let mut t = Team {
+            id: String::new(),
+            name: "   ".into(),
+            members: vec![],
+            rules: vec![],
+            max_rounds: 6,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        assert!(normalize_team(&mut t).is_err());
+    }
+}
+
 // ---------- Presets ----------
 
 fn row_to_preset(row: &rusqlite::Row) -> rusqlite::Result<Preset> {
