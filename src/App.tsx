@@ -8,6 +8,8 @@ import { TitleBar } from "./components/layout/TitleBar";
 import { HomeView } from "./components/layout/HomeView";
 import { SpacesHome } from "./components/layout/SpacesHome";
 import { SpacePanel } from "./components/layout/SpacePanel";
+import { ModToasts } from "./components/dialogs/ModsSettings";
+import { useModsStore } from "./lib/mods";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog, type SectionId } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
@@ -152,6 +154,8 @@ function App() {
           useWorkspacesStore.getState().load(),
         ]);
         await useWorkspacesStore.getState().restoreSession();
+        // After the settings, which hold what each mod was allowed.
+        void useModsStore.getState().reload();
       } catch (e) {
         console.error("boot failed:", e);
       }
@@ -217,6 +221,7 @@ function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
+      <ModToasts />
       <TooltipHost />
     </div>
   );

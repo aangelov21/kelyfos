@@ -6,6 +6,7 @@ import { findSavedHost, goToConnection, quickConnect } from "../../lib/openConne
 import { openPresetTerminal } from "../../lib/openPreset";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { useSnippetsStore } from "../../stores/snippets";
+import { useModsStore } from "../../lib/mods";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
@@ -81,6 +82,8 @@ export function QuickSearch({ onClose }: Props) {
   const connections = useConnectionsStore((s) => s.connections);
   const presets = usePresetsStore((s) => s.presets);
   const snippets = useSnippetsStore((s) => s.snippets);
+  const modCommands = useModsStore((s) => s.commands);
+  const runModCommand = useModsStore((s) => s.runCommand);
   const byWorkspace = useTerminalsStore((s) => s.byWorkspace);
   const statuses = useTerminalsStore((s) => s.statuses);
   const agents = useAgentsStore((s) => s.byTerminal);
@@ -160,6 +163,17 @@ export function QuickSearch({ onClose }: Props) {
       }
     }
 
+    // Commands mods registered, run inside the mod's own worker.
+    for (const c of modCommands) {
+      out.push({
+        key: `m:${c.modId}:${c.id}`,
+        group: "Mods",
+        label: c.title,
+        sub: c.modName,
+        run: () => runModCommand(c.modId, c.id),
+      });
+    }
+
     // A preset opens the same way, with its settings copied onto the terminal.
     for (const p of presets) {
       out.push({
@@ -171,7 +185,7 @@ export function QuickSearch({ onClose }: Props) {
       });
     }
     return out;
-  }, [workspaces, connections, presets, snippets, byWorkspace, statuses, agents, heuristics, finished, activity, activeId, openWorkspace]);
+  }, [workspaces, connections, presets, snippets, modCommands, runModCommand, byWorkspace, statuses, agents, heuristics, finished, activity, activeId, openWorkspace]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

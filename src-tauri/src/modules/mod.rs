@@ -2,6 +2,7 @@ pub mod agent;
 pub mod backup;
 pub mod fonts;
 pub mod menu;
+pub mod mods;
 pub mod models;
 pub mod process;
 pub mod pty;

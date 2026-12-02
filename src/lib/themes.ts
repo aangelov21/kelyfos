@@ -311,6 +311,8 @@ export interface UiSettings {
   pinnedAgents?: string[];
   /** The panel beside a space's terminals, if one is open. */
   spacePanel?: "changes" | "files" | null;
+  /** Mods turned on, each with the permissions it was given when it was. */
+  mods?: Record<string, string[]>;
 }
 
 export const defaultUiSettings: UiSettings = {

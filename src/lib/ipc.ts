@@ -10,6 +10,7 @@ import type {
   SessionStats,
   Snippet,
   Team,
+  ModInfo,
   GitStatus,
   DirEntry,
   SshConfigScan,
@@ -63,6 +64,11 @@ export const ipc = {
     invoke<string>("space_git_diff", { spaceId, path, staged }),
   spaceListDir: (spaceId: string, rel: string) => invoke<DirEntry[]>("space_list_dir", { spaceId, rel }),
   spaceOpenFile: (spaceId: string, rel: string) => invoke<void>("space_open_file", { spaceId, rel }),
+
+  modsList: () => invoke<ModInfo[]>("mods_list"),
+  /** A mod's script ("main") or stylesheet ("style"), as its manifest names it. */
+  modRead: (id: string, which: "main" | "style") => invoke<string>("mod_read", { id, which }),
+  modsOpenFolder: () => invoke<void>("mods_open_folder"),
 
   teamsList: () => invoke<Team[]>("teams_list"),
   teamsSave: (team: Team) => invoke<Team>("teams_save", { team }),
