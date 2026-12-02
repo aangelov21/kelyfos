@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { parseAddress } from "../../lib/address";
-import { hostAddress } from "../../lib/hosts";
-import type { Connection } from "../../lib/types";
+import { forwardLabel, hostAddress } from "../../lib/hosts";
+import type { Connection, ForwardKind, PortForward } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
 import { openConnectionTerminal } from "../../lib/openConnection";
 import { emptyConnection, useConnectionsStore } from "../../stores/connections";
@@ -15,6 +15,13 @@ interface Props {
   connection: Connection | null; // null = create new
   onClose: () => void;
 }
+
+/** Labels match what each kind does, not ssh's flag letters. */
+const FORWARD_KINDS: { value: ForwardKind; label: string }[] = [
+  { value: "local", label: "Local" },
+  { value: "remote", label: "Remote" },
+  { value: "dynamic", label: "SOCKS" },
+];
 
 /** Sentinel option value; no folder can be named this. */
 const NEW_FOLDER = " new";
@@ -40,6 +47,11 @@ export function ConnectionDialog({ connection, onClose }: Props) {
   const [creatingFolder, setCreatingFolder] = useState(false);
   // Open when there is something in it to see. For a first host, folder and
   // tags are two more decisions in front of the one that matters.
+  // Open when the host has rules, like Organize: for most hosts there are none.
+  const [forwarding, setForwarding] = useState(Boolean(connection?.forwards.length));
+  const setForward = (i: number, p: Partial<PortForward>) =>
+    patch({ forwards: c.forwards.map((f, j) => (j === i ? { ...f, ...p } : f)) });
+
   const [organizing, setOrganizing] = useState(
     Boolean(connection?.folder || connection?.tags.length)
   );
@@ -328,6 +340,94 @@ export function ConnectionDialog({ connection, onClose }: Props) {
             />
           </div>
         </>
+      )}
+
+      <button
+        type="button"
+        className="form-disclosure"
+        aria-expanded={forwarding}
+        onClick={() => setForwarding(!forwarding)}
+      >
+        <span className="folder-caret">{forwarding ? "▾" : "▸"}</span>
+        Port forwarding
+        {!forwarding && (
+          <span className="hint">
+            {c.forwards.length ? c.forwards.map(forwardLabel).join(", ") : "None"}
+          </span>
+        )}
+      </button>
+
+      {forwarding && (
+        <div className="forward-list">
+          {c.forwards.map((f, i) => (
+            <div className="forward-row" key={i}>
+              <Select
+                value={f.kind}
+                onChange={(kind) => setForward(i, { kind: kind as ForwardKind })}
+                options={FORWARD_KINDS}
+              />
+              <input
+                {...noAutoAssist}
+                type="number"
+                min={1}
+                max={65535}
+                aria-label="Port to listen on"
+                placeholder="Port"
+                value={f.listenPort || ""}
+                onChange={(e) => setForward(i, { listenPort: Number(e.target.value) || 0 })}
+              />
+              {f.kind !== "dynamic" ? (
+                <>
+                  <span className="forward-arrow">→</span>
+                  <input
+                    {...noAutoAssist}
+                    aria-label="Destination host"
+                    placeholder={f.kind === "local" ? "host, as the server sees it" : "host, as this computer sees it"}
+                    value={f.targetHost}
+                    onChange={(e) => setForward(i, { targetHost: e.target.value.trim() })}
+                  />
+                  <input
+                    {...noAutoAssist}
+                    type="number"
+                    min={1}
+                    max={65535}
+                    aria-label="Destination port"
+                    placeholder="Port"
+                    value={f.targetPort || ""}
+                    onChange={(e) => setForward(i, { targetPort: Number(e.target.value) || 0 })}
+                  />
+                </>
+              ) : (
+                <span className="hint forward-socks">SOCKS proxy on this computer</span>
+              )}
+              <button
+                className="btn"
+                title="Remove this forward"
+                onClick={() => patch({ forwards: c.forwards.filter((_, j) => j !== i) })}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            className="btn"
+            onClick={() =>
+              patch({
+                forwards: [
+                  ...c.forwards,
+                  { kind: "local", listenPort: 0, targetHost: "localhost", targetPort: 0 },
+                ],
+              })
+            }
+          >
+            ＋ Add forward
+          </button>
+          <span className="hint">
+            Local: a port on this computer reaches a service near the server.
+            Remote: a port on the server reaches one near you. Ports listen on
+            localhost only, and are open while the session is.
+          </span>
+        </div>
       )}
 
       {error && (

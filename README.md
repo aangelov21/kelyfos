@@ -165,6 +165,7 @@ window is closed: every change since is a step.
 | Version | Step |
 | --- | --- |
 | 1 | `connections.jump_host_id`: the saved host a connection goes through (`ssh -J`), cleared by `ON DELETE SET NULL` when that host is deleted |
+| 2 | `connections.forwards`: port forwarding rules (`-L`, `-R`, `-D`) as a JSON array, `[]` for existing hosts |
 
 ## Updates
 

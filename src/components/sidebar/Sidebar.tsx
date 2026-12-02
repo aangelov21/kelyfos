@@ -7,7 +7,7 @@ import { PRESET_DRAG_TYPE, setDraggedPreset } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
 import { goToConnection, openConnectionTerminal } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
-import { groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
+import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
 import type { Connection, Preset, Workspace } from "../../lib/types";
@@ -555,6 +555,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
                   title={[
                     c.name,
                     hostLine(c, connections),
+                    c.forwards.length ? `Forwards: ${c.forwards.map(forwardLabel).join(", ")}` : "",
                     c.tags.length ? c.tags.join(", ") : "",
                     open
                       ? `${HOST_STATE[open.status] ?? "Open"} in ${open.count} tab${open.count > 1 ? "s" : ""}`
