@@ -229,19 +229,28 @@ export function WorkspaceView({ workspace, visible }: Props) {
   };
 
   /**
-   * What the tabstrip's ＋ offers: a local shell first, as it always opened,
-   * then the hosts, so a new session on a server is one click from where the
-   * tab will appear rather than a trip to the sidebar. The list is capped so
-   * the menu stays on screen; the palette has the rest.
+   * Spaces are local and the hosts area is ssh: a space's tabs are its
+   * project's shells, and every session on a server lives in hosts mode. So
+   * the ＋ in a space opens a local terminal straight away, and in the hosts
+   * area it offers only the hosts. An ssh tab already in a space (from before
+   * the two were split) keeps working; nothing here adds another.
    */
-  const newTabMenu = (fromTerminalId: string | undefined, tabsetId: string): MenuItem[] => {
+  const isHostsArea = workspace.kind === "hosts";
+
+  /**
+   * What the hosts area's ＋ offers: the hosts, so a new session on a server
+   * is one click from where the tab will appear rather than a trip to the
+   * sidebar. The list is capped so the menu stays on screen; the palette has
+   * the rest.
+   */
+  const newTabMenu = (tabsetId: string): MenuItem[] => {
     const hosts = [...useConnectionsStore.getState().connections].sort((a, b) =>
       a.name.localeCompare(b.name)
     );
-    const items: MenuItem[] = [
-      { label: "Local terminal", onClick: () => openLocalTerminal(fromTerminalId, tabsetId) },
-    ];
-    if (hosts.length) items.push({ separator: true, label: "" });
+    const items: MenuItem[] = [];
+    if (!hosts.length) {
+      items.push({ label: "No hosts yet: add one in the sidebar", muted: true });
+    }
     for (const c of hosts.slice(0, NEW_TAB_MENU_HOSTS)) {
       items.push({
         label: c.name,
@@ -265,6 +274,9 @@ export function WorkspaceView({ workspace, visible }: Props) {
    * variables), a connection contributes just itself.
    */
   const draggedItem = (dataTransfer: DataTransfer | null) => {
+    // Hosts and presets are dragged from hosts mode, and land in the hosts
+    // area only; a space takes local terminals (see `isHostsArea`).
+    if (!isHostsArea) return undefined;
     if (isConnectionDrag(dataTransfer)) {
       const c = getDraggedConnection();
       if (c) return { name: c.name, create: (id: string) => createTerminalForConnection(c, id) };
@@ -471,6 +483,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
         <div
           className={`empty-state${dropTarget ? " drop-target" : ""}`}
           onDragOver={(e) => {
+            if (!isHostsArea) return;
             if (!isConnectionDrag(e.dataTransfer) && !isPresetDrag(e.dataTransfer)) return;
             e.preventDefault();
             // "move" matches the effectAllowed set in the sidebar; "copy"
@@ -482,10 +495,31 @@ export function WorkspaceView({ workspace, visible }: Props) {
           onDrop={onEmptyDrop}
         >
           <h2>{workspace.name}</h2>
-          <span>No terminals yet, or drag a connection or preset here.</span>
-          <button className="btn primary" onClick={() => openLocalTerminal()}>
-            + Add terminal
-          </button>
+          {isHostsArea ? (
+            <>
+              <span>No sessions yet. Pick a host, or drag one here.</span>
+              <button
+                className="btn primary"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({ x: r.left, y: r.bottom + 4, items: newTabMenu("") });
+                }}
+              >
+                + Open a host
+              </button>
+            </>
+          ) : (
+            <>
+              <span>
+                {workspace.folder
+                  ? `No terminals yet. A new one starts in ${workspace.folder}.`
+                  : "No terminals yet."}
+              </span>
+              <button className="btn primary" onClick={() => openLocalTerminal()}>
+                + New terminal
+              </button>
+            </>
+          )}
         </div>
       )}
       {terminals && terminals.length > 0 && (
@@ -545,14 +579,14 @@ export function WorkspaceView({ workspace, visible }: Props) {
               <button
                 key="add"
                 className="tabset-btn"
-                title="New tab"
+                title={isHostsArea ? "New session on a host" : "New terminal"}
                 onClick={(e) => {
+                  if (!isHostsArea) {
+                    openLocalTerminal(selected?.getId(), node.getId());
+                    return;
+                  }
                   const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({
-                    x: r.left,
-                    y: r.bottom + 4,
-                    items: newTabMenu(selected?.getId(), node.getId()),
-                  });
+                  setMenu({ x: r.left, y: r.bottom + 4, items: newTabMenu(node.getId()) });
                 }}
               >
                 ＋

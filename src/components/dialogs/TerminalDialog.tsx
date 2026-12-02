@@ -4,6 +4,7 @@ import { ipc } from "../../lib/ipc";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useConnectionsStore } from "../../stores/connections";
 import { useTerminalsStore } from "../../stores/terminals";
+import { useWorkspacesStore } from "../../stores/workspaces";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
 import { StartupTasksEditor } from "./StartupTasksEditor";
@@ -28,6 +29,14 @@ export function TerminalDialog({ workspaceId, terminal, onClose, onSaved }: Prop
   const [tasks, setTasks] = useState<StartupTask[]>(terminal?.startupTasks ?? []);
   const [shell, setShell] = useState(terminal?.shell ?? "");
   const [shells, setShells] = useState<string[]>([]);
+  // A space's terminals are local (see `isHostsArea` in WorkspaceView), so
+  // its tabs are not offered the hosts. A tab that is already ssh, from
+  // before spaces and hosts were split, still sees them, so it can be pointed
+  // back at this computer.
+  const inHostsArea = useWorkspacesStore(
+    (s) => s.workspaces.find((w) => w.id === workspaceId)?.kind === "hosts"
+  );
+  const offerHosts = inHostsArea || !!terminal?.connectionId;
 
   useEffect(() => {
     ipc.shellsList().then(setShells).catch(() => setShells([]));
@@ -89,7 +98,7 @@ export function TerminalDialog({ workspaceId, terminal, onClose, onSaved }: Prop
               onChange={setConnectionId}
               options={[
                 { value: "", label: "This computer (local shell)" },
-                ...connections.map((c) => ({
+                ...(offerHosts ? connections : []).map((c) => ({
                   value: c.id,
                   label: `${c.name} (${c.username}@${c.host})`,
                 })),
