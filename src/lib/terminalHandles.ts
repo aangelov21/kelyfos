@@ -44,3 +44,9 @@ export function targetTerminal(): { id: string; handle: TerminalHandle } | null 
   }
   return null;
 }
+
+/** The handle of a mounted terminal, or null when its view is not on screen
+ *  (a tab never shown, or one in a closed space). */
+export function getTerminalHandle(id: string): TerminalHandle | null {
+  return handles.get(id) ?? null;
+}
