@@ -6,6 +6,7 @@ pub mod models;
 pub mod process;
 pub mod pty;
 pub mod shell_integration;
+pub mod space_files;
 pub mod ssh_config;
 pub mod startup;
 pub mod storage;

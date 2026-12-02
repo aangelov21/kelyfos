@@ -12,6 +12,8 @@ interface AgentsState {
   /** Each terminal's latest title. Claude Code names the task it is on there,
    *  which is what the sidebar's agent rows are called. */
   titles: Record<string, string>;
+  /** When each agent entered its current phase, for "working 3m". */
+  since: Record<string, number>;
   /** Runs that ended while the user was looking somewhere else. */
   finished: FinishedMap;
   /** Whether Claude Code exists on this machine, checked once at boot. */
@@ -42,6 +44,7 @@ export const useAgentsStore = create<AgentsState>((set, get) => ({
   byTerminal: {},
   byTerminalHeuristic: {},
   titles: {},
+  since: {},
   finished: {},
   installed: false,
 
@@ -53,6 +56,8 @@ export const useAgentsStore = create<AgentsState>((set, get) => ({
       ]);
       set({
         byTerminal: Object.fromEntries(list.map((a) => [a.terminalId, a])),
+        // Seen first now: the phase may be older, but there is no telling.
+        since: Object.fromEntries(list.map((a) => [a.terminalId, Date.now()])),
         installed: health.installed,
       });
     } catch {
@@ -83,7 +88,9 @@ export const useAgentsStore = create<AgentsState>((set, get) => ({
       // at work that has already been overtaken.
       if (snapshot.phase === "running") delete finished[id];
 
-      set({ byTerminal: { ...get().byTerminal, [id]: snapshot }, finished });
+      const since =
+        previous === snapshot.phase ? get().since : { ...get().since, [id]: Date.now() };
+      set({ byTerminal: { ...get().byTerminal, [id]: snapshot }, finished, since });
     });
     return unlisten;
   },

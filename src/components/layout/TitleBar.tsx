@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import logoUrl from "../../assets/kelyfos-logo.png";
+import { useSettingsStore } from "../../stores/settings";
+import { useWorkspacesStore } from "../../stores/workspaces";
 
 const platform = navigator.platform.toLowerCase();
 /** Only macOS overlays its window controls on the bar and needs room for them. */
@@ -24,6 +26,28 @@ const isWindows = platform.includes("win");
  * the pointer actually landed on as a handle, which is why the logo opts in
  * explicitly and the buttons, by saying nothing, stay clickable.
  */
+/** Changes and Files, beside the window controls, for a space with a folder. */
+function PanelButtons() {
+  const activeId = useWorkspacesStore((s) => s.activeId);
+  const space = useWorkspacesStore((s) =>
+    s.workspaces.find((w) => w.id === activeId && w.kind !== "hosts" && w.folder)
+  );
+  const panel = useSettingsStore((s) => s.ui.spacePanel ?? null);
+  const setUi = useSettingsStore((s) => s.setUi);
+  if (!space) return null;
+  const toggle = (k: "changes" | "files") => setUi({ spacePanel: panel === k ? null : k });
+  return (
+    <div className="titlebar-panels">
+      <button className={panel === "changes" ? "active" : ""} onClick={() => toggle("changes")} title="What changed in this space's folder">
+        Changes
+      </button>
+      <button className={panel === "files" ? "active" : ""} onClick={() => toggle("files")} title="This space's files">
+        Files
+      </button>
+    </div>
+  );
+}
+
 export function TitleBar() {
   return (
     <div
@@ -31,6 +55,7 @@ export function TitleBar() {
       data-tauri-drag-region
     >
       <img className="titlebar-logo" src={logoUrl} alt="Kelyfos" data-tauri-drag-region />
+      <PanelButtons />
       {isWindows && <WindowControls />}
     </div>
   );

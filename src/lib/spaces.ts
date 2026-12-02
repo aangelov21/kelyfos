@@ -46,6 +46,8 @@ export interface AgentRow {
   /** The terminal's dot, resolved by `effectiveStatus` like everywhere else. */
   status: TerminalStatus;
   tooltip: string | null;
+  /** When it entered its current phase, if known. */
+  since: number | null;
 }
 
 /**
@@ -71,7 +73,8 @@ export function agentRows(
   byWorkspace: Record<string, TerminalDef[]>,
   statuses: Record<string, StatusEntry>,
   signals: Signals,
-  titles: Record<string, string>
+  titles: Record<string, string>,
+  since: Record<string, number> = {}
 ): AgentRow[] {
   const rows: AgentRow[] = [];
   for (const id of openIds) {
@@ -93,6 +96,7 @@ export function agentRows(
           signals.heuristics?.[t.id],
           signals.finished?.[t.id] ?? false
         ),
+        since: since[t.id] ?? null,
       });
     }
   }
@@ -117,4 +121,14 @@ export function pinnedFirst<T>(items: T[], pinned: string[], idOf: (item: T) => 
 /** The list with `id` added at the end, or removed if it was there. */
 export function togglePin(pinned: string[], id: string) {
   return pinned.includes(id) ? pinned.filter((x) => x !== id) : [...pinned, id];
+}
+
+/** "just now", "4m", "2h": how long ago, short enough for a sidebar row. */
+export function shortAgo(since: number | null, now = Date.now()) {
+  if (since === null) return "";
+  const minutes = Math.floor((now - since) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
