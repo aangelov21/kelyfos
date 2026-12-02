@@ -3664,3 +3664,54 @@ textarea.agent-message {
   font-size: 11px;
   font-weight: 600;
 }
+
+/* ---------- Broadcast ---------- */
+
+/* Loud on purpose: every tab that receives keys it was not typed in says so. */
+.broadcast-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--status-error, #e06c75);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.broadcast-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 8px;
+  background: var(--status-error, #e06c75);
+  color: var(--bg);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.broadcast-bar button {
+  border: none;
+  border-radius: 6px;
+  padding: 3px 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main {
+  position: relative;
+}
