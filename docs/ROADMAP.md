@@ -25,7 +25,9 @@ lets OpenSSH do the connecting. Each item lands as its own pull request.
 
 ### Since 0.2.0
 
-- **Snippets**: saved commands, pasted into the terminal you were in.
+- **Snippets**: saved commands, pasted into the terminal you were in, or run on
+  their target hosts: a tab per host, the command typed once the server is
+  ready, never into a password or host-key question.
 
 ## Next
 

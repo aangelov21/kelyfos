@@ -152,3 +152,22 @@ export function workspaceStatus(
     )
   );
 }
+
+/**
+ * Commands to type into a terminal the first time its session opens, keyed by
+ * terminal id: a snippet run on its target hosts. Taken, and so forgotten, by
+ * the view that opens the session; that is what keeps a reconnect, or the next
+ * launch restoring the tab, from running it a second time. Not store state,
+ * because nothing renders from it.
+ */
+const pendingRuns = new Map<string, string>();
+
+export function setRunOnce(terminalId: string, command: string) {
+  pendingRuns.set(terminalId, command);
+}
+
+export function takeRunOnce(terminalId: string): string | null {
+  const command = pendingRuns.get(terminalId) ?? null;
+  pendingRuns.delete(terminalId);
+  return command;
+}

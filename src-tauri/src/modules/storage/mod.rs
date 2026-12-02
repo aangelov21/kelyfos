@@ -371,6 +371,7 @@ fn row_to_snippet(row: &rusqlite::Row) -> rusqlite::Result<Snippet> {
         command: row.get("command")?,
         description: row.get("description")?,
         tags: serde_json::from_str(&row.get::<_, String>("tags")?).unwrap_or_default(),
+        targets: serde_json::from_str(&row.get::<_, String>("targets")?).unwrap_or_default(),
         sort_order: row.get("sort_order")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
@@ -403,6 +404,18 @@ pub fn snippets_save(db: tauri::State<Db>, mut snippet: Snippet) -> Result<Snipp
     }
 
     let conn = db.0.lock().unwrap();
+    // Only hosts that exist, each once. A target that names nothing would
+    // otherwise sit in the list as a run that silently does not happen.
+    let mut targets: Vec<String> = Vec::new();
+    for id in &snippet.targets {
+        let exists = conn
+            .query_row("SELECT 1 FROM connections WHERE id = ?1", params![id], |_| Ok(()))
+            .is_ok();
+        if exists && !targets.contains(id) {
+            targets.push(id.clone());
+        }
+    }
+    snippet.targets = targets;
     if snippet.id.is_empty() {
         snippet.id = uuid::Uuid::new_v4().to_string();
     }
@@ -411,10 +424,11 @@ pub fn snippets_save(db: tauri::State<Db>, mut snippet: Snippet) -> Result<Snipp
     }
     snippet.updated_at = now();
     conn.execute(
-        r#"INSERT INTO snippets (id, name, command, description, tags, sort_order, created_at, updated_at)
-           VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+        r#"INSERT INTO snippets (id, name, command, description, tags, sort_order, created_at, updated_at, targets)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)
            ON CONFLICT(id) DO UPDATE SET
-             name=?2, command=?3, description=?4, tags=?5, sort_order=?6, updated_at=?8"#,
+             name=?2, command=?3, description=?4, tags=?5, sort_order=?6, updated_at=?8,
+             targets=?9"#,
         params![
             snippet.id,
             snippet.name,
@@ -424,6 +438,7 @@ pub fn snippets_save(db: tauri::State<Db>, mut snippet: Snippet) -> Result<Snipp
             snippet.sort_order,
             snippet.created_at,
             snippet.updated_at,
+            serde_json::to_string(&snippet.targets).unwrap(),
         ],
     )
     .map_err(|e| e.to_string())?;

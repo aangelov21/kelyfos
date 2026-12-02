@@ -9,6 +9,7 @@ export function emptySnippet(): Snippet {
     command: "",
     description: "",
     tags: [],
+    targets: [],
     sortOrder: 0,
     createdAt: "",
     updatedAt: "",
