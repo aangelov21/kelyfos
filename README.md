@@ -38,6 +38,13 @@ Security*. On Windows, SmartScreen shows **More info → Run anyway**.
 
 The app updates itself from then on: Settings → Advanced → **Check for updates**.
 
+## Privacy and security
+
+Kelyfos has no server, no account and no telemetry. What it stores and what
+leaves your computer is in [PRIVACY.md](PRIVACY.md); how to report a
+vulnerability, and what the app does and does not defend against, is in
+[SECURITY.md](SECURITY.md).
+
 ## Development
 
 Prerequisites: Node 20+, Rust (stable), and on Windows the WebView2 runtime.

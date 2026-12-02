@@ -1,0 +1,75 @@
+# Privacy
+
+Kelyfos runs on your computer and nowhere else. There is no Kelyfos server, no
+account and no telemetry. Your data never reaches us, so there is nothing for us
+to keep, sell or lose.
+
+## What Kelyfos stores, and where
+
+Everything is in your user profile, in the app data folder:
+`%APPDATA%\kelyfos` on Windows, `~/Library/Application Support/kelyfos` on
+macOS.
+
+- **`app.db`** holds:
+  - your hosts (name, address, username, port, key file path, jump host, port
+    forwards),
+  - snippets, presets, spaces and their folders,
+  - terminal layouts, variables and settings.
+
+  It is not encrypted on disk. Your operating system account protects it, the
+  same way it protects your other files.
+- **No passwords.** Kelyfos never sees them: OpenSSH asks for them in the
+  terminal. Snippets and variables are stored as plain text, so do not keep
+  secrets in them.
+- **`backups/`** holds a copy of the database taken before each schema upgrade,
+  plus any backups you export.
+- **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, and
+  `hooks.sock`** are helper files for the optional shell integration and the
+  Claude Code bridge.
+- **The web view's own cache** is kept by the system under the app's
+  identifier, `io.github.aangelov21.kelyfos`.
+
+Terminal output is not saved. It lives only in each open tab's scrollback, in
+memory.
+
+## Outside that folder, only when you ask
+
+- **Claude Code integration** (Settings → Integrations):
+  - **Connect** adds Kelyfos's hook entries to `~/.claude/settings.json`.
+  - **Install Kelyfos theme** writes `~/.claude/themes/kelyfos-theme.json`.
+  - Both can be removed from the same panel.
+  - To show what Claude is doing, Kelyfos reads Claude's local files under
+    `~/.claude` (session transcripts, usage stats). It reads them on your
+    computer and sends them nowhere.
+- **OpenSSH** reads and writes `~/.ssh` (config, `known_hosts`, keys) exactly as
+  it does in any other terminal. Kelyfos itself reads `~/.ssh/config` only when
+  you import hosts from it.
+
+## What leaves your computer
+
+- **The SSH connections you open.** OpenSSH connects to the servers you choose,
+  using your own configuration and keys.
+- **Update checks, to GitHub**
+  (`github.com/alexandrosang21/kelyfos/releases`). This happens only when you click
+  *Check for updates*, or if you turn on checking at startup, which is off by
+  default. GitHub sees your IP address, as with any download.
+- **Links you click in a terminal.** They open in your default browser.
+
+Nothing else. The app's content security policy does not let the interface load
+or connect to anything outside the app itself.
+
+Sync between computers is on the [roadmap](docs/ROADMAP.md). If it ships, it
+will write an encrypted file to a folder you choose, and this page will say so
+before the release that adds it.
+
+## Deleting your data
+
+1. If you connected the Claude Code integration, disconnect it first (Settings →
+   Integrations), or remove Kelyfos's entries from `~/.claude/settings.json`.
+2. Uninstall Kelyfos.
+3. Delete the app data folder above.
+
+## Changes
+
+This page lives in the repository, so every change to it is public in its
+history. Questions are welcome as GitHub issues.
