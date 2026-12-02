@@ -362,6 +362,82 @@ pub fn terminals_delete(db: tauri::State<Db>, id: String) -> Result<(), String> 
     Ok(())
 }
 
+// ---------- Snippets ----------
+
+fn row_to_snippet(row: &rusqlite::Row) -> rusqlite::Result<Snippet> {
+    Ok(Snippet {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        command: row.get("command")?,
+        description: row.get("description")?,
+        tags: serde_json::from_str(&row.get::<_, String>("tags")?).unwrap_or_default(),
+        sort_order: row.get("sort_order")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+    })
+}
+
+#[tauri::command]
+pub fn snippets_list(db: tauri::State<Db>) -> Result<Vec<Snippet>, String> {
+    let conn = db.0.lock().unwrap();
+    let mut stmt = conn
+        .prepare("SELECT * FROM snippets ORDER BY sort_order, name COLLATE NOCASE")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], row_to_snippet).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+/// The command is stored exactly as typed, trailing newline aside: it is the
+/// user's own text, pasted into their own terminal, and nothing here runs it.
+#[tauri::command]
+pub fn snippets_save(db: tauri::State<Db>, mut snippet: Snippet) -> Result<Snippet, String> {
+    snippet.name = snippet.name.trim().to_string();
+    // A trailing newline would press Enter as the paste lands, which is what
+    // "paste without running" promises not to do.
+    snippet.command = snippet.command.trim_end_matches(['\r', '\n']).to_string();
+    if snippet.command.trim().is_empty() {
+        return Err("A snippet needs a command.".into());
+    }
+    if snippet.name.is_empty() {
+        snippet.name = snippet.command.lines().next().unwrap_or_default().trim().to_string();
+    }
+
+    let conn = db.0.lock().unwrap();
+    if snippet.id.is_empty() {
+        snippet.id = uuid::Uuid::new_v4().to_string();
+    }
+    if snippet.created_at.is_empty() {
+        snippet.created_at = now();
+    }
+    snippet.updated_at = now();
+    conn.execute(
+        r#"INSERT INTO snippets (id, name, command, description, tags, sort_order, created_at, updated_at)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+           ON CONFLICT(id) DO UPDATE SET
+             name=?2, command=?3, description=?4, tags=?5, sort_order=?6, updated_at=?8"#,
+        params![
+            snippet.id,
+            snippet.name,
+            snippet.command,
+            snippet.description,
+            serde_json::to_string(&snippet.tags).unwrap(),
+            snippet.sort_order,
+            snippet.created_at,
+            snippet.updated_at,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(snippet)
+}
+
+#[tauri::command]
+pub fn snippets_delete(db: tauri::State<Db>, id: String) -> Result<(), String> {
+    let conn = db.0.lock().unwrap();
+    conn.execute("DELETE FROM snippets WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 // ---------- Presets ----------
 
 fn row_to_preset(row: &rusqlite::Row) -> rusqlite::Result<Preset> {

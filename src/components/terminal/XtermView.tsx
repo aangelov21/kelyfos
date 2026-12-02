@@ -11,6 +11,7 @@ import "@xterm/xterm/css/xterm.css";
 
 import { ipc } from "../../lib/ipc";
 import { createOutputHighlighter } from "../../lib/outputHighlight";
+import { noteTerminalFocused, registerTerminal } from "../../lib/terminalHandles";
 import { getTheme, resolveTerminalTheme } from "../../lib/themes";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
@@ -359,6 +360,8 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     const warmup = requestAnimationFrame(refreshAtlasesSoon);
 
     term.onData((data) => {
+      // Typing here makes this the terminal a snippet goes to.
+      noteTerminalFocused(terminalId);
       // An ended session has nothing to write to. Enter starts it again, as
       // the card over the pane says; any other key is dropped.
       if (endedRef.current) {
@@ -373,6 +376,7 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     const setFocused = useTerminalsStore.getState().setFocused;
     const onFocus = () => {
       setFocused(terminalId);
+      noteTerminalFocused(terminalId);
       useAgentsStore.getState().clearAttention(terminalId);
       useAgentsStore.getState().clearFinished(terminalId);
       useTerminalsStore.getState().clearActivity(terminalId);
@@ -382,6 +386,23 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     };
     term.textarea?.addEventListener("focus", onFocus);
     term.textarea?.addEventListener("blur", onBlur);
+    // A click into the pane marks it too. The focus event alone is not enough:
+    // a window that is not in the foreground gets none, and then a snippet
+    // would find no terminal although one was plainly clicked.
+    const hostEl = hostRef.current;
+    const markActive = () => noteTerminalFocused(terminalId);
+    hostEl.addEventListener("mousedown", markActive);
+
+    // What a snippet needs from this terminal. Enter goes through the same
+    // path as a typed one, so an ended session's card still gets it.
+    const unregisterHandle = registerTerminal(terminalId, {
+      paste: (text) => term.paste(text),
+      enter: () => {
+        if (endedRef.current) restart();
+        else ipc.ptyWrite(terminalId, "\r").catch(() => {});
+      },
+      focus: () => term.focus(),
+    });
 
     // Fallback signals, for the cases the backend cannot see — chiefly an SSH
     // session, where whatever is running lives on the far end. The bell is how
@@ -539,6 +560,8 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       observer.disconnect();
       term.textarea?.removeEventListener("focus", onFocus);
       term.textarea?.removeEventListener("blur", onBlur);
+      unregisterHandle();
+      hostEl.removeEventListener("mousedown", markActive);
       unlistenStatus.then((fn) => fn());
       ipc.ptyClose(terminalId).catch(() => {});
       term.dispose();
