@@ -1,7 +1,9 @@
 # Roadmap
 
-Where this fork is going: a Termius-style SSH client that stays local-first and
-lets OpenSSH do the connecting. Each item lands as its own pull request.
+Where this fork is going: spaces first, a home for each project and the agents
+working in it, with a Termius-style SSH client as a separate mode beside them.
+Local-first throughout, and OpenSSH does the connecting. Each item lands as its
+own pull request.
 
 ## Done
 
@@ -28,6 +30,11 @@ lets OpenSSH do the connecting. Each item lands as its own pull request.
 - **Snippets**: saved commands, pasted into the terminal you were in, or run on
   their target hosts: a tab per host, the command typed once the server is
   ready, never into a password or host-key question.
+- **Spaces and hosts mode**: workspaces became spaces, each with a project
+  folder (local terminals start there, its git branch is in the sidebar), and
+  an agents list of every Claude session. A switch at the top of the sidebar
+  goes to hosts mode: hosts, snippets and presets, with ssh sessions in their
+  own area. Settings moved to the bottom of the sidebar.
 
 ## Next
 
@@ -49,10 +56,12 @@ In order. Sizes are rough: S a day or less, M a few days, L a week or more.
    download, drag and drop. Needs an SFTP client inside the app (russh), with
    its own handling of keys, agent and known hosts, which is why it comes
    after the steps that reuse OpenSSH.
-6. **Simpler organisation** (L, UX7). Workspaces become "Layouts" in the rail;
-   presets fold into hosts as startup commands. Changes stored data, so it
-   ships with a migration.
-7. **Simpler settings** (S). Basic and Advanced, with the options most people
+6. **Spaces, step 2** (M). What a project view still lacks: a changes panel
+   (the folder's git status and diff), a files panel, and an agent row that
+   says how long it has been working or waiting.
+7. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
+   a separate list. Changes stored data, so it ships with a migration.
+8. **Simpler settings** (S). Basic and Advanced, with the options most people
    never touch out of the first view.
 
 ## Later

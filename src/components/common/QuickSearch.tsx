@@ -71,7 +71,7 @@ function typedAddress(query: string) {
 }
 
 /**
- * Go-to-anything palette: hosts, workspaces and presets, and quick connect
+ * Go-to-anything palette: hosts, spaces and presets, and quick connect
  * when what is typed is an address.
  */
 export function QuickSearch({ onClose }: Props) {
@@ -109,9 +109,9 @@ export function QuickSearch({ onClose }: Props) {
         run: () => goToConnection(c),
       }));
 
-    out.push(...workspaces.map((w) => ({
+    out.push(...workspaces.filter((w) => w.kind !== "hosts").map((w) => ({
       key: `w:${w.id}`,
-      group: "Workspaces",
+      group: "Spaces",
       label: w.name,
       sub:
         w.id === activeId

@@ -52,6 +52,8 @@ export interface PortForward {
   targetPort: number;
 }
 
+export type WorkspaceKind = "space" | "hosts";
+
 export interface Workspace {
   id: string;
   name: string;
@@ -59,6 +61,11 @@ export interface Workspace {
   icon: string;
   tags: string[];
   layout: unknown; // FlexLayout model JSON
+  /** "space": a project, with its own folder, tabs and agents. "hosts": the
+   *  one area ssh sessions open in, shown in hosts mode. */
+  kind: WorkspaceKind;
+  /** A space's project folder; empty for none. */
+  folder: string;
   createdAt: string;
   updatedAt: string;
 }
