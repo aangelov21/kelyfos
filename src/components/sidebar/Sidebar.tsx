@@ -5,7 +5,7 @@ import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { CONNECTION_DRAG_TYPE, setDraggedConnection } from "../../lib/dragConnection";
 import { PRESET_DRAG_TYPE, setDraggedPreset } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
-import { goToConnection, openConnectionTerminal } from "../../lib/openConnection";
+import { goToConnection, openConnectionTerminal, openHostFiles } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
 import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
@@ -485,6 +485,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       items: [
         { label: "Connect", onClick: () => goToConnection(c) },
         { label: "Open new session", onClick: () => openConnectionTerminal(c) },
+        { label: "Open files (sftp)", onClick: () => openHostFiles(c) },
         { label: "Edit…", onClick: () => setEditConnection(c) },
         { label: "Duplicate", onClick: () => duplicateConnection(c.id) },
         { separator: true, label: "" },
