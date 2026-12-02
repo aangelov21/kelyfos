@@ -3587,6 +3587,37 @@ textarea.agent-message {
   font-weight: 600;
 }
 
+/* ---------- Known hosts (KnownHostsDialog) ---------- */
+
+.known-host-key {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.known-host-hashed {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.known-host-marker {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.known-hosts-warning {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--status-error, #e06c75) 12%, transparent);
+  font-size: 12px;
+}
+
 /* ---------- Host files (HostFilesPanel) ---------- */
 
 .host-files .space-panel-tabs {

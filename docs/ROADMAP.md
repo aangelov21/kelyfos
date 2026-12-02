@@ -60,6 +60,10 @@ own pull request.
   Settings → Integrations.
 - **Host tabs** carry their host's first tag as a coloured stripe, so a
   production tab stands out.
+- **Known hosts**: see the keys in `~/.ssh/known_hosts` with their fingerprints,
+  find a host's keys even under hashed names, and remove stale ones (the old
+  file is kept as known_hosts.old). From the hosts ⋯ menu, or "Host key…" on
+  a host.
 - **Host files**: a file browser beside the terminals (list, upload, drop,
   download, rename, new folder, delete), on OpenSSH's own sftp subsystem,
   with ssh's password and host key questions asked in the panel.
@@ -81,7 +85,6 @@ Sizes are rough: S a day or less, M a few days, L a week or more.
   their Drive and nothing else; it is not a Kelyfos account. Needs the app
   registered with Google, a published privacy policy, and likely Google's
   review.
-- known_hosts viewer: see and remove host keys without a text editor.
 - Import hosts from Termius and PuTTY.
 - CI on every pull request: `cargo test` and `tsc` on Windows and macOS.
 - A test pass on macOS; so far everything has been tried on Windows only.

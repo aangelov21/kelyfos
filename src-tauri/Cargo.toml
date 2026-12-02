@@ -33,6 +33,10 @@ chrono = "0.4.45"
 # passphrase, which lives in the system keychain (keyring).
 argon2 = "0.5"
 chacha20poly1305 = "0.10"
+# known_hosts fingerprints, as ssh prints them (SHA256, base64). Both were
+# already in the tree through Tauri.
+sha2 = "0.10"
+base64 = "0.22"
 keyring = { version = "3", features = ["windows-native", "apple-native"] }
 tauri-plugin-dialog = "2.7.1"
 tauri-plugin-fs = "2.5.1"
