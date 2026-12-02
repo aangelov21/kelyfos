@@ -37,7 +37,7 @@ Kelyfos is not code-signed. On macOS, Gatekeeper will refuse the first launch �
 right-click the app → **Open**, or allow it under *System Settings → Privacy &
 Security*. On Windows, SmartScreen shows **More info → Run anyway**.
 
-The app updates itself from then on: Settings → Advanced → **Check for updates**.
+The app updates itself from then on: Settings → Backup and updates → **Check for updates**.
 
 ## Privacy and security
 
@@ -122,7 +122,7 @@ starting, which adds roughly a third of a second per tool call.
 
 ## Backups
 
-**Your data:** Settings → Advanced → **Export settings…** writes one JSON file
+**Your data:** Settings → Backup and updates → **Export settings…** writes one JSON file
 with every connection, workspace, preset, theme and variable.
 
 **Automatic:** Kelyfos snapshots the database immediately before installing an
@@ -185,7 +185,7 @@ window is closed: every change since is a step.
 
 ## Updates
 
-Settings → Advanced shows the current version, a **Check for updates** button,
+Settings → Backup and updates shows the current version, a **Check for updates** button,
 and an off-by-default startup check. The flow is: check → you confirm → database
 backup, which must succeed → download → install → restart. If the backup fails
 the update is abandoned and nothing is installed.

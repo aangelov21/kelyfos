@@ -315,6 +315,8 @@ export interface UiSettings {
   mods?: Record<string, string[]>;
   /** The folder the sync file lives in; empty or absent means sync is off. */
   syncFolder?: string;
+  /** Settings shows every option, not only the basics. */
+  settingsShowAll?: boolean;
 }
 
 export const defaultUiSettings: UiSettings = {
