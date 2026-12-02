@@ -50,7 +50,7 @@ memory.
 - **The SSH connections you open.** OpenSSH connects to the servers you choose,
   using your own configuration and keys.
 - **Update checks, to GitHub**
-  (`github.com/aangelov21/kelyfos/releases`). This happens only when you click
+  (`github.com/alexandrosang21/kelyfos/releases`). This happens only when you click
   *Check for updates*, or if you turn on checking at startup, which is off by
   default. GitHub sees your IP address, as with any download.
 - **Links you click in a terminal.** They open in your default browser.
