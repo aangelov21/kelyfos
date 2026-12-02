@@ -16,7 +16,7 @@ import { getTheme, resolveTerminalTheme } from "../../lib/themes";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
-import { useTerminalsStore } from "../../stores/terminals";
+import { takeRunOnce, useTerminalsStore } from "../../stores/terminals";
 import type { TerminalStatus } from "../../lib/types";
 
 /**
@@ -226,6 +226,9 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
       }
     };
 
+    // Only the first open of a terminal made by "run on targets" has one.
+    const runOnce = takeRunOnce(terminalId);
+
     setStatus(terminalId, { status: "connecting" });
     ipc
       .ptyOpen(
@@ -236,7 +239,8 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
         cwd,
         term.cols,
         term.rows,
-        output
+        output,
+        runOnce
       )
       .catch((e) => {
         setStatus(terminalId, { status: "error", message: String(e) });

@@ -335,6 +335,10 @@ pub async fn pty_open(
     // Where this session's output goes. One per `pty_open`, so a reconnect
     // never interleaves the old session's last bytes into the new stream.
     on_data: Channel<InvokeResponseBody>,
+    // A command to type once this session is ready, for this open only: a
+    // snippet run on a target host. Not stored with the terminal, so a
+    // reconnect or the next launch does not run it again.
+    run_once: Option<String>,
 ) -> Result<(), String> {
     let (conn, jumps, startup_tasks, vars, integration_enabled) = {
         let db = app.state::<Db>();
@@ -465,6 +469,9 @@ pub async fn pty_open(
 
     let (tx, mut rx) = mpsc::unbounded_channel::<SessionCmd>();
     let last_output_ms = Arc::new(AtomicU64::new(0));
+    // The end of what the session last printed, so the startup engine can tell
+    // a prompt waiting for a command from one waiting for a password.
+    let output_tail: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
     let started = std::time::Instant::now();
 
     let master = Arc::new(Mutex::new(pair.master));
@@ -575,6 +582,7 @@ pub async fn pty_open(
     let app_reader = app.clone();
     let tid_reader = terminal_id.clone();
     let last_output_reader = last_output_ms.clone();
+    let tail_reader = output_tail.clone();
     let tx_reader = tx.clone();
     // Marks are read from a connection too. There is no local shell to emit
     // them, so any that arrive come from a remote shell set up for OSC 133, and
@@ -596,6 +604,11 @@ pub async fn pty_open(
                 Ok(n) => {
                     last_output_reader
                         .store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
+                    if let Ok(mut tail) = tail_reader.lock() {
+                        tail.extend_from_slice(&buf[..n]);
+                        let excess = tail.len().saturating_sub(crate::modules::startup::TAIL_BYTES);
+                        tail.drain(..excess);
+                    }
                     // Fails only once the webview end of the channel is gone (a
                     // reload); the session is torn down from that side.
                     on_data.send(InvokeResponseBody::Raw(buf[..n].to_vec())).ok();
@@ -703,15 +716,27 @@ pub async fn pty_open(
 
     // Startup tasks are bytes into the session, typed the way a user would; on
     // a connection they reach the remote shell.
-    if !startup_tasks.is_empty() {
+    let mut queued = startup_tasks;
+    if let Some(command) = run_once.filter(|c| !c.trim().is_empty()) {
+        // One task per line, not one block: each line then waits for the one
+        // before it to be answered, and for any question it asked (a `sudo`
+        // password) to be answered by the person. Typed in one go, a snippet
+        // of `sudo -v` and then `systemctl restart nginx` on the next line
+        // hands that second line to sudo as the password.
+        for line in command.split('\n') {
+            let line = line.strip_suffix('\r').unwrap_or(line);
+            queued.push(StartupTask::Command { value: line.to_string() });
+        }
+    }
+    if !queued.is_empty() {
         // Always wait for the prompt first. Typed earlier, a line is echoed by
         // the tty and then echoed again by the shell's line editor once it takes
-        // over: the command appears twice. The wait ends on quiet output, so on
-        // a connection a password or host-key question ends it too, as it did
-        // when the ssh line itself was typed.
+        // over: the command appears twice. Quiet output alone also ends at a
+        // password or host-key question; the engine checks for those before it
+        // types anything (see `startup::waiting_on_human`).
         let mut tasks = vec![StartupTask::WaitForPrompt];
-        tasks.extend(startup_tasks);
-        crate::modules::startup::run(tasks, vars, tx, last_output_ms);
+        tasks.extend(queued);
+        crate::modules::startup::run(tasks, vars, tx, started, last_output_ms, output_tail);
     }
 
     Ok(())

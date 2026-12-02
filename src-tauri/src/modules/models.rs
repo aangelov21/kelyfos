@@ -298,6 +298,11 @@ pub struct Snippet {
     pub name: String,
     /// May span several lines; it is pasted as one block.
     pub command: String,
+    /// Hosts it can be run on: each gets a new tab that connects and runs the
+    /// command once the server is ready. Ids of saved connections; ids of
+    /// hosts since deleted are dropped on save and ignored on run.
+    #[serde(default)]
+    pub targets: Vec<String>,
     #[serde(default)]
     pub description: String,
     #[serde(default)]

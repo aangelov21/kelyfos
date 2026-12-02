@@ -11,7 +11,7 @@ import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/ho
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
 import type { Connection, Preset, Snippet, Workspace } from "../../lib/types";
-import { sendSnippet } from "../../lib/snippets";
+import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { useSnippetsStore } from "../../stores/snippets";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
@@ -404,14 +404,38 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
     });
   };
 
+  // Running on hosts always asks first, naming them and the command: it
+  // connects to servers and executes there, so it is a step further than even
+  // "Paste and run", which at least lands in a terminal the user is looking at.
+  const askRunOnTargets = (s: Snippet) => {
+    const hosts = targetHosts(s, connections);
+    if (!hosts.length) return;
+    const lines = s.command.split("\n");
+    setConfirming({
+      title: "Run snippet",
+      message: `Run "${s.name}" on ${hosts.map((c) => c.name).join(", ")}?`,
+      detail: `Each host opens in a new tab and runs: ${lines[0]}${
+        lines.length > 1 ? ` (and ${lines.length - 1} more line${lines.length > 2 ? "s" : ""})` : ""
+      }`,
+      confirmLabel: "Run",
+      onConfirm: () => {
+        runOnTargets(s).catch(() => {});
+      },
+    });
+  };
+
   const snippetMenu = (e: React.MouseEvent, s: Snippet) => {
     e.preventDefault();
+    const hosts = targetHosts(s, connections);
     setMenu({
       x: e.clientX,
       y: e.clientY,
       items: [
         { label: "Paste", onClick: () => runSnippet(s, false) },
         { label: "Paste and run", onClick: () => runSnippet(s, true) },
+        ...(hosts.length
+          ? [{ label: `Run on ${hostsLabel(hosts)}…`, onClick: () => askRunOnTargets(s) }]
+          : []),
         { label: "Edit…", onClick: () => setEditSnippet(s) },
         { label: "Duplicate", onClick: () => duplicateSnippet(s.id) },
         { separator: true, label: "" },
@@ -742,6 +766,18 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
               <span className="item-name">{s.name}</span>
               <span className="host-address snippet-line">{s.command.split("\n")[0]}</span>
             </span>
+            {targetHosts(s, connections).length > 0 && (
+              <button
+                className="snippet-run"
+                title={`Run on ${hostsLabel(targetHosts(s, connections))}…`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  askRunOnTargets(s);
+                }}
+              >
+                ▶
+              </button>
+            )}
           </div>
         ))}
         {filteredSnippets.length === 0 && wsSearch && (

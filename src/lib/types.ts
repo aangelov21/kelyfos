@@ -91,6 +91,9 @@ export interface Snippet {
   command: string;
   description: string;
   tags: string[];
+  /** Saved hosts it can be run on: each gets a new tab that connects and runs
+   *  the command once the server is ready. */
+  targets: string[];
   sortOrder: number;
   createdAt: string;
   updatedAt: string;

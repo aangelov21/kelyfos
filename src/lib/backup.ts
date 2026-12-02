@@ -251,6 +251,16 @@ export async function importAll(bundle: ParsedBackup): Promise<void> {
   }
 
   for (const s of bundle.snippets ?? []) {
-    await ipc.snippetsSave({ ...s, id: "", createdAt: "" });
+    await ipc.snippetsSave({
+      ...s,
+      id: "",
+      createdAt: "",
+      // Absent before targets existed. A target the file does not carry (or
+      // that failed to import) is dropped rather than pointed at nothing.
+      targets: (s.targets ?? []).flatMap((id) => {
+        const mapped = connectionIds.get(id);
+        return mapped ? [mapped] : [];
+      }),
+    });
   }
 }
