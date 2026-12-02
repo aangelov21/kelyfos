@@ -30,7 +30,7 @@ terminal. When it exits, the tab offers to reconnect.
 ## Install
 
 Download the installer for your platform from the
-[latest release](https://github.com/aangelov21/kelyfos/releases/latest).
+[latest release](https://github.com/alexandrosang21/kelyfos/releases/latest).
 
 Kelyfos is not code-signed. On macOS, Gatekeeper will refuse the first launch —
 right-click the app → **Open**, or allow it under *System Settings → Privacy &
@@ -193,7 +193,7 @@ The app polls one static JSON file, `plugins.updater.endpoints` in
 `src-tauri/tauri.conf.json`:
 
 ```
-https://github.com/aangelov21/kelyfos/releases/latest/download/latest.json
+https://github.com/alexandrosang21/kelyfos/releases/latest/download/latest.json
 ```
 
 `releases/latest` always redirects to the newest **published** release, so the
@@ -270,4 +270,6 @@ knowing before you build.
 
 ## License
 
-[MIT](LICENSE) © Spiros Sklavenitis
+[MIT](LICENSE). Kelyfos was started by Spiros Sklavenitis
+([spirossorips/kelyfos](https://github.com/spirossorips/kelyfos)), who handed it on;
+this repository continues it.
