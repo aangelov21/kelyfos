@@ -21,14 +21,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-latest is Apple Silicon; the x86_64 build is a cross-compile
-          # on the same runner, which Apple's toolchain handles natively.
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-            args: "--target aarch64-apple-darwin"
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            args: "--target x86_64-apple-darwin"
+          # Windows only for now. The macOS jobs sat in GitHub's queue for 15
+          # minutes and were dropped ("capacity constraints" on Apple Silicon
+          # runners), and nobody runs the app on macOS yet. For the build that
+          # should ship on macOS too, put these two entries back:
+          #
+          #   # macos-latest is Apple Silicon; the x86_64 build is a
+          #   # cross-compile on the same runner.
+          #   - platform: macos-latest
+          #     target: aarch64-apple-darwin
+          #     args: "--target aarch64-apple-darwin"
+          #   - platform: macos-latest
+          #     target: x86_64-apple-darwin
+          #     args: "--target x86_64-apple-darwin"
+          #
+          # latest.json is merged per platform, so a later release that adds
+          # macOS needs nothing else changed.
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             args: ""
