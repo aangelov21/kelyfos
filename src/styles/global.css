@@ -3160,3 +3160,65 @@ button.switch.on .switch-knob {
   right: 1px;
   bottom: 1px;
 }
+
+/* ---------- Messages to agents ---------- */
+
+/* Shown on hover, like a row action: the row itself goes to the agent's tab. */
+.agent-msg {
+  margin-left: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.sidebar-item:hover .agent-msg,
+.agent-msg:focus-visible {
+  opacity: 1;
+}
+
+.agent-msg:hover {
+  background: var(--bg-elevated);
+  color: var(--accent);
+}
+
+/* Recipients: one row per agent, checkbox first. */
+.agent-picks {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.agent-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: normal;
+}
+
+.agent-pick:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.agent-pick .host-text {
+  min-width: 0;
+}
+
+/* Prose, unlike a snippet's command. */
+textarea.agent-message {
+  font-family: inherit;
+  white-space: pre-wrap;
+}

@@ -18,6 +18,8 @@ import { agentRows, isSpace, spaceColor, type AgentGroup, type AgentRow } from "
 import { useBranches } from "../../lib/useBranches";
 import { getWorkspace, whenWorkspaceReady } from "../../lib/workspaceHandles";
 import { useSnippetsStore } from "../../stores/snippets";
+import { useAgentMessagesStore } from "../../stores/agentMessages";
+import { AgentMessageDialog } from "../dialogs/AgentMessageDialog";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { usePresetsStore } from "../../stores/presets";
@@ -111,6 +113,15 @@ function AgentsIcon() {
   return (
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5" />
+    </svg>
+  );
+}
+
+/** A speech bubble: write to an agent. */
+function MessageIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />
     </svg>
   );
 }
@@ -254,6 +265,9 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const [editPreset, setEditPreset] = useState<Preset | null>(null);
   const [creatingPreset, setCreatingPreset] = useState(false);
   const [editSnippet, setEditSnippet] = useState<Snippet | null>(null);
+  // Recipients ticked when the message dialog opens; null when it is closed.
+  const [messaging, setMessaging] = useState<string[] | null>(null);
+  const queuedMessages = useAgentMessagesStore((s) => s.queued);
   const [creatingSnippet, setCreatingSnippet] = useState(false);
   // Said under the section for a moment when there is no terminal to send to;
   // a snippet that silently does nothing reads as broken.
@@ -622,6 +636,11 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               <AgentsIcon />
               Agents
             </span>
+            {agentList.length > 0 && (
+              <button title="Message agents…" onClick={() => setMessaging([])}>
+                <MessageIcon />
+              </button>
+            )}
           </div>
           {shownAgents.length === 0 && (
             <div className="sidebar-item sidebar-empty">
@@ -647,8 +666,24 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
                     <span className={`status-dot ${r.status}`} />
                     <span className="host-text">
                       <span className="item-name">{r.title}</span>
-                      <span className="host-address">{r.place}</span>
+                      <span className="host-address">
+                        {queuedMessages[r.terminalId]?.length
+                          ? `${r.place} · ${queuedMessages[r.terminalId].length} message${
+                              queuedMessages[r.terminalId].length > 1 ? "s" : ""
+                            } waiting`
+                          : r.place}
+                      </span>
                     </span>
+                    <button
+                      className="agent-msg"
+                      title="Message this agent…"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMessaging([r.terminalId]);
+                      }}
+                    >
+                      <MessageIcon />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -713,6 +748,13 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
             setCreatingConnection(false);
             setEditConnection(null);
           }}
+        />
+      )}
+      {messaging && (
+        <AgentMessageDialog
+          agents={agentList}
+          initial={messaging}
+          onClose={() => setMessaging(null)}
         />
       )}
       {(creatingSnippet || editSnippet) && (
