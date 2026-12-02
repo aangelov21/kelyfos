@@ -48,6 +48,7 @@ import { PresetDialog } from "../dialogs/PresetDialog";
 import { SnippetDialog } from "../dialogs/SnippetDialog";
 import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
 import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
+import type { SectionId } from "../dialogs/SettingsDialog";
 
 /** Section heading glyphs; the terminal one matches the tabstrip overflow icon. */
 function WorkspacesIcon() {
@@ -102,11 +103,13 @@ function SnippetsIcon() {
   );
 }
 
-/** A tray with an arrow into it: bring hosts in from the ssh config. */
-function ImportIcon() {
+/** Three dots: more for a section, in a menu. */
+function MoreIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" />
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden>
+      <circle cx="5" cy="12" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="19" cy="12" r="1.8" />
     </svg>
   );
 }
@@ -225,7 +228,8 @@ interface Menu {
 
 interface Props {
   onOpenQuickSearch: () => void;
-  onOpenSettings: () => void;
+  /** Opens Settings, at the given section (Terminal when none). */
+  onOpenSettings: (section?: SectionId) => void;
 }
 
 /** Bring a terminal forward wherever it is: its workspace, then its tab. */
@@ -620,6 +624,30 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   // sorted by name already). The rail shows the same order.
   const spaceOrder = pinnedFirst(filteredWorkspaces, pinnedSpaces, (w) => w.id);
   const orderedSpaces = [...spaceOrder.pinned, ...spaceOrder.rest];
+
+  const allFolders = groupByFolder(connections)
+    .map(([folder]) => folder)
+    .filter(Boolean);
+
+  const hostsMenu = (e: React.MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({
+      x: r.left,
+      y: r.bottom + 4,
+      items: [
+        { label: "Import from ~/.ssh/config…", onClick: () => setImportingConfig(true) },
+        ...(allFolders.length
+          ? [
+              { label: "Collapse all folders", onClick: () => setUi({ collapsedFolders: allFolders }) },
+              { label: "Expand all folders", onClick: () => setUi({ collapsedFolders: [] }) },
+            ]
+          : []),
+        { separator: true, label: "" },
+        { label: "Default SSH key and shell…", onClick: () => onOpenSettings("terminal") },
+        { label: "Backup and restore…", onClick: () => onOpenSettings("advanced") },
+      ],
+    });
+  };
 
   const agentMenu = (e: React.MouseEvent, r: AgentRow) => {
     e.preventDefault();
@@ -1019,7 +1047,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           )}
         </ScrollArea>
 
-        <button className="rail-btn" title="Settings" onClick={onOpenSettings}>
+        <button className="rail-btn" title="Settings" onClick={() => onOpenSettings()}>
           <GearIcon />
         </button>
         <button
@@ -1071,8 +1099,10 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
             Hosts
           </span>
           <span className="section-actions">
-            <button title="Import from ~/.ssh/config" onClick={() => setImportingConfig(true)}>
-              <ImportIcon />
+            {/* One menu for everything about hosts that is not a host, so the
+                heading keeps two buttons however many of these there get to be. */}
+            <button title="More for hosts" onClick={hostsMenu}>
+              <MoreIcon />
             </button>
             <button title="New host" onClick={() => setCreatingConnection(true)}>＋</button>
           </span>
@@ -1265,7 +1295,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       {/* Settings where production apps keep them, bottom left: the gear in
           the title bar read as decoration and was easy to miss. */}
       <div className="sidebar-footer">
-        <button className="sidebar-settings" onClick={onOpenSettings}>
+        <button className="sidebar-settings" onClick={() => onOpenSettings()}>
           <GearIcon />
           Settings
         </button>

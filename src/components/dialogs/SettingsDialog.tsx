@@ -44,7 +44,7 @@ interface Props {
   initialSection?: SectionId;
 }
 
-type SectionId = "terminal" | "claude" | "variables" | "appearance" | "advanced";
+export type SectionId = "terminal" | "claude" | "variables" | "appearance" | "advanced";
 
 /** Settings that only mean something on some platforms are shown only there. */
 const isWindows = navigator.platform.toLowerCase().includes("win");

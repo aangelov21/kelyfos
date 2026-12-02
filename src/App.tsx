@@ -9,7 +9,7 @@ import { HomeView } from "./components/layout/HomeView";
 import { SpacesHome } from "./components/layout/SpacesHome";
 import { SpacePanel } from "./components/layout/SpacePanel";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
-import { SettingsDialog } from "./components/dialogs/SettingsDialog";
+import { SettingsDialog, type SectionId } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
 import { TooltipHost } from "./components/common/Tooltip";
 import { defaultTerminalSettings } from "./lib/themes";
@@ -109,7 +109,7 @@ function useCloseTerminalHotkey() {
 function App() {
   const [ready, setReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<"terminal" | "advanced">("terminal");
+  const [settingsSection, setSettingsSection] = useState<SectionId>("terminal");
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
 
   const workspaces = useWorkspacesStore((s) => s.workspaces);
@@ -177,8 +177,8 @@ function App() {
       <div className="app-body">
         <Sidebar
           onOpenQuickSearch={() => setQuickSearchOpen(true)}
-          onOpenSettings={() => {
-            setSettingsSection("terminal");
+          onOpenSettings={(section = "terminal") => {
+            setSettingsSection(section);
             setSettingsOpen(true);
           }}
         />
