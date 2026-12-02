@@ -11,6 +11,11 @@ use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// `kelyfos --mcp`: see modules/mcp/stdio.rs.
+pub fn run_mcp_stdio() {
+    modules::mcp::stdio::run();
+}
+
 pub fn run() {
     // Storage opens before the builder so `manage` still happens up front —
     // a command must never find the state missing. When it fails there is
@@ -79,6 +84,7 @@ pub fn run() {
             // a machine without Claude, which is the point: the terminal must
             // work identically for someone who has never heard of it.
             agent::start(app.handle().clone());
+            modules::mcp::start(app.handle().clone());
             // The busy indicator's fallback. On unix each session polls its own
             // PTY for the foreground process group; Windows has no such thing,
             // so one app-global task walks the process tree for every terminal
@@ -157,6 +163,9 @@ pub fn run() {
             host_secrets::host_password_set,
             host_secrets::host_password_forget,
             host_secrets::host_password_saved,
+            modules::mcp::mcp_status,
+            modules::mcp::mcp_connect,
+            modules::mcp::mcp_disconnect,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -28,8 +28,8 @@ macOS.
   them.
 - **`backups/`** holds a copy of the database taken before each schema upgrade,
   plus any backups you export.
-- **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, and
-  `hooks.sock`** are helper files for the optional shell integration and the
+- **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, `hooks.sock`
+  and `mcp.sock`** are helper files for the optional shell integration and the
   Claude Code bridge.
 - **The web view's own cache** is kept by the system under the app's
   identifier, `io.github.aangelov21.kelyfos`.
@@ -42,7 +42,11 @@ memory.
 - **Claude Code integration** (Settings → Integrations):
   - **Connect** adds Kelyfos's hook entries to `~/.claude/settings.json`.
   - **Install Kelyfos theme** writes `~/.claude/themes/kelyfos-theme.json`.
-  - Both can be removed from the same panel.
+  - **Agents talk to each other → Connect** adds an MCP server named
+    `kelyfos-agents` to Claude Code's user config (`~/.claude.json`), through
+    Claude Code's own `claude mcp add`. Messages between agents stay on this
+    computer.
+  - All of them can be removed from the same panel.
   - To show what Claude is doing, Kelyfos reads Claude's local files under
     `~/.claude` (session transcripts, usage stats). It reads them on your
     computer and sends them nowhere.
@@ -73,7 +77,8 @@ or connect to anything outside the app itself.
 ## Deleting your data
 
 1. If you connected the Claude Code integration, disconnect it first (Settings →
-   Integrations), or remove Kelyfos's entries from `~/.claude/settings.json`.
+   Integrations), or remove Kelyfos's entries from `~/.claude/settings.json` and
+   run `claude mcp remove kelyfos-agents --scope user`.
 2. If you used sync, press **Forget** next to the passphrase (Settings → Sync), then delete
    `kelyfos-sync.bin` from your sync folder.
 3. Uninstall Kelyfos.

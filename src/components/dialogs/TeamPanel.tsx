@@ -47,6 +47,8 @@ export function TeamPanel({ team, agents, onEdit, onClose }: Props) {
         return `${nameOf(e.from)} finished`;
       case "forwarded":
         return `${nameOf(e.from)}'s answer → ${e.to.map(nameOf).join(", ")}`;
+      case "direct":
+        return `${nameOf(e.from)} → ${e.to.map(nameOf).join(", ")}`;
       case "note":
         return "Kelyfos";
     }

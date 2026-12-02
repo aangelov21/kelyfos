@@ -171,6 +171,10 @@ export const ipc = {
   claudeHealth: () => invoke<ClaudeHealth>("claude_health"),
   /** Installs the hooks in ~/.claude/settings.json. User-initiated only. */
   claudeConnect: () => invoke<void>("claude_connect"),
+  /** Whether Claude Code has Kelyfos's MCP server (agents talk to each other). */
+  mcpStatus: () => invoke<boolean>("mcp_status"),
+  mcpConnect: () => invoke<void>("mcp_connect"),
+  mcpDisconnect: () => invoke<void>("mcp_disconnect"),
   claudeDisconnect: () => invoke<void>("claude_disconnect"),
   /** Writes the Kelyfos theme file into ~/.claude/themes. Never selects it —
    *  the user does that with /theme inside Claude. */

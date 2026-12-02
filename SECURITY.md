@@ -31,6 +31,16 @@ Advanced → *Check for updates*.
   - Terminal links open only if they are `http` or `https`.
 - **Claude Code hook events** are parsed, matched to a live terminal and never
   executed.
+- **Messages between agents** (off until you press Connect in Integrations).
+  - An agent can reach only agents in a team with it, and only from a terminal
+    that is open in Kelyfos right now.
+  - Each message is marked as coming from another agent, not from you, and is
+    typed only when the receiving agent is idle, never into a permission
+    prompt.
+  - At most 20 messages per agent per minute; team forwarding rules keep their
+    own round cap.
+  - The endpoint the MCP server talks to is local only (a named pipe or a unix
+    socket readable by your user), and its requests are parsed, never run.
 - **The interface.**
   - A content security policy allows no remote scripts and no outside
     connections.

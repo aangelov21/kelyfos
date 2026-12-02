@@ -112,6 +112,13 @@ Two independent signals feed the agent side, both optional:
   parsed, terminal id checked against live sessions, never executed. Windows
   costs ~170 ms per event to PowerShell startup, which is why the consent panel
   says so; shell integration is still unsupported there.
+- **Agents talking to each other** (`modules/mcp`) — `kelyfos --mcp` (branched
+  in `main.rs` before Tauri starts) is a stateless stdio MCP server that
+  forwards each tool call to the running app over its own pipe/socket, one JSON
+  line each way. The app checks the caller is a live terminal and that the
+  target shares a team, then emits `agent:mcp-message`; the teams store queues
+  it through `useAgentMessagesStore` like any other message. Registered only
+  by the Connect button, through `claude mcp add`.
 
 ### Frontend structure
 

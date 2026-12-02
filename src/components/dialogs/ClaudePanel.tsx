@@ -209,8 +209,86 @@ export function ClaudePanel() {
 
       {error && <span className="hint" style={{ color: "var(--status-error)" }}>{error}</span>}
 
+      <AgentsMcpRow />
+
       {statusBarSettings}
     </>
+  );
+}
+
+/**
+ * Agents talk to each other: Kelyfos as an MCP server in Claude Code.
+ *
+ * Separate from the hooks above because it changes something else: Claude
+ * Code's list of MCP servers, through its own `claude mcp add`. So it has its
+ * own button and says what it adds before adding it. Without a team nothing
+ * changes for an agent: the tools answer that it has no teammates.
+ */
+function AgentsMcpRow() {
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    ipc.mcpStatus().then(setConnected, () => setConnected(false));
+  }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(String(e));
+    }
+    setConnected(await ipc.mcpStatus().catch(() => false));
+    setBusy(false);
+  };
+
+  if (connected === null) return null;
+
+  return (
+    <div className="form-row" style={{ marginTop: 14 }}>
+      <label>Agents talk to each other</label>
+      {connected ? (
+        <>
+          <span className="hint">
+            Connected. Agents in the same team can list each other and send each
+            other messages, which show in the team's timeline. Takes effect in
+            Claude sessions started from now on.
+          </span>
+          <div className="form-inline">
+            <button className="btn" disabled={busy} onClick={() => run(ipc.mcpDisconnect)}>
+              {busy ? "Disconnecting…" : "Disconnect"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="consent-panel">
+          <ul className="consent-list">
+            <li>
+              Adds an MCP server named <code>kelyfos-agents</code> to Claude Code's
+              user config (<code>~/.claude.json</code>), with <code>claude mcp add</code>. It is
+              this app, started with <code>--mcp</code>.
+            </li>
+            <li>
+              Each Claude gets two tools: <code>list_agents</code> and{" "}
+              <code>send_message</code>. They reach only agents in a team with it,
+              and at most 20 messages a minute.
+            </li>
+            <li>
+              A message is typed into the other agent's prompt only when it is
+              idle, and marked as coming from another agent, not from you.
+            </li>
+            <li>Disconnect removes the server again.</li>
+          </ul>
+          <button className="btn primary" disabled={busy} onClick={() => run(ipc.mcpConnect)}>
+            {busy ? "Connecting…" : "Connect"}
+          </button>
+        </div>
+      )}
+      {error && <span className="hint" style={{ color: "var(--status-error)" }}>{error}</span>}
+    </div>
   );
 }
 

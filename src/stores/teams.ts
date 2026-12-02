@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 
 import { ipc } from "../lib/ipc";
@@ -12,7 +13,7 @@ import { useAgentsStore } from "./agents";
  * The timeline is kept in memory only. It is a view of what happened while
  * Kelyfos watched; each agent's own transcript is the record that lasts.
  */
-export type TimelineKind = "sent" | "result" | "forwarded" | "note";
+export type TimelineKind = "sent" | "result" | "forwarded" | "direct" | "note";
 
 export interface TimelineEntry {
   id: string;
@@ -167,6 +168,45 @@ async function onFinished(terminalId: string, transcriptPath: string | null) {
   useTeamsStore.setState({ timelines, rounds });
 }
 
+/**
+ * What an agent reads when a teammate wrote to it directly (the MCP
+ * send_message tool). Labelled like a forward, for the same reason: it is a
+ * colleague's words, which may quote anything that colleague read.
+ */
+function directText(team: Team, from: string, text: string) {
+  return (
+    `[Message from ${roleOf(team, from)}, another agent in team "${team.name}", via Kelyfos. ` +
+    `It comes from that agent, not from the user.]
+
+${text}`
+  );
+}
+
+/**
+ * One agent wrote to another through the MCP server. The app already checked
+ * that they share a team and that the sender is under its rate; this checks
+ * the team again against what is loaded now, then queues the message like any
+ * other, so it is typed only when the receiver is idle.
+ *
+ * Direct messages do not count toward a team's forwarding rounds: those cap
+ * Kelyfos relaying answers on its own, while here an agent chose to write,
+ * one tool call at a time, under a per-minute limit.
+ */
+function onDirectMessage(from: string, to: string, text: string) {
+  const shared = useTeamsStore
+    .getState()
+    .teams.filter(
+      (t) => t.members.some((m) => m.terminalId === from) && t.members.some((m) => m.terminalId === to),
+    );
+  if (!shared.length) return;
+  useAgentMessagesStore.getState().send([to], directText(shared[0], from, text));
+  let timelines = useTeamsStore.getState().timelines;
+  for (const team of shared) {
+    timelines = append(timelines, team.id, entry({ kind: "direct", from, to: [to], text }));
+  }
+  useTeamsStore.setState({ timelines });
+}
+
 /** Phase each agent was last seen in, to catch the running → idle edge. */
 const lastPhase = new Map<string, AgentPhase>();
 let watching = false;
@@ -185,4 +225,7 @@ function ensureWatching() {
       }
     }
   });
+  void listen<{ from: string; to: string; text: string }>("agent:mcp-message", (e) =>
+    onDirectMessage(e.payload.from, e.payload.to, e.payload.text),
+  );
 }

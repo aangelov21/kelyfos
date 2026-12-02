@@ -54,6 +54,10 @@ own pull request.
   sync, encrypted with a passphrase kept in the keychain.
 - **Mods**: stylesheets and scripts from a mods folder, scripts sandboxed in a
   worker with declared permissions (docs/MODS.md).
+- **Agents talk to each other**: an MCP server (`kelyfos --mcp`) gives every
+  Claude in a team `list_agents` and `send_message`; messages are queued and
+  labelled like forwards and show in the team's timeline. Opt-in, from
+  Settings → Integrations.
 - **Settings**: the basics first, everything else behind "Show all settings".
 - **The project**: its own repository, a landing page, PRIVACY.md and
   SECURITY.md.
@@ -62,17 +66,11 @@ own pull request.
 
 Sizes are rough: S a day or less, M a few days, L a week or more.
 
-1. **Agents talk to each other** (L). The MCP server stubbed in
-   `modules/mcp` gives every Claude `list_agents`, `send_message` and
-   `read_messages`, so one agent can ask another directly ("what does this
-   function take in project A?"). Everything shows in the team's timeline, and
-   a message from another agent is untrusted input like any other. Connecting
-   it changes Claude Code's own MCP settings, so it is opt-in, like the hooks.
-2. **Files, step 2** (L). A real file browser beside the terminal: list,
+1. **Files, step 2** (L). A real file browser beside the terminal: list,
    upload, download, drag and drop. Built on an OpenSSH `sftp` session that
    Kelyfos drives, rather than an SFTP client of its own, so sign-in, keys,
    jump hosts and known_hosts stay OpenSSH's.
-3. **An outside review of the sync encryption**, before saved passwords may
+2. **An outside review of the sync encryption**, before saved passwords may
    join the sync.
 
 ## Later
