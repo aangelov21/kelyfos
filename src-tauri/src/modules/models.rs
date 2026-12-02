@@ -289,6 +289,27 @@ pub struct TerminalDef {
     pub shell: String,
 }
 
+/// A saved command, sent to a terminal on request. Pasted, not run, unless
+/// the user asks for both: a command in a list is one misclick from running.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snippet {
+    pub id: String,
+    pub name: String,
+    /// May span several lines; it is pasted as one block.
+    pub command: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub sort_order: i64,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
 /// A reusable recipe for a terminal: which connection to use, the shell, the
 /// startup tasks, plus its own variables (scope `preset`). Opening one copies
 /// everything into a fresh terminal — the two are independent from then on, so

@@ -1,7 +1,7 @@
 import { ipc } from "./ipc";
 import type { TagColorMap } from "./tags";
 import type { AppTheme } from "./themes";
-import type { Connection, PortForward, Preset, StartupTask, Variable } from "./types";
+import type { Connection, PortForward, Preset, Snippet, StartupTask, Variable } from "./types";
 import { forwardLabel } from "./hosts";
 
 const BACKUP_TYPE = "kelyfos-backup";
@@ -19,16 +19,19 @@ interface Backup {
   globalVariables: Variable[];
   /** Each entry is a `{ version, workspace }` object from workspace_export. */
   workspaces: unknown[];
+  /** Absent from backups written before snippets existed. */
+  snippets?: Snippet[];
 }
 
 /** Bundle every session setting into one portable JSON string. */
 export async function exportAll(): Promise<string> {
-  const [settings, connections, presets, globalVariables, workspaces] = await Promise.all([
+  const [settings, connections, presets, globalVariables, workspaces, snippets] = await Promise.all([
     ipc.settingsGetAll(),
     ipc.connectionsList(),
     ipc.presetsList(),
     ipc.variablesList("global", null),
     ipc.workspacesList(),
+    ipc.snippetsList(),
   ]);
 
   const workspaceExports = await Promise.all(
@@ -51,6 +54,7 @@ export async function exportAll(): Promise<string> {
     presets: presetExports,
     globalVariables,
     workspaces: workspaceExports,
+    snippets,
   };
   return JSON.stringify(bundle, null, 2);
 }
@@ -88,6 +92,8 @@ export interface BackupPreview {
   workspaces: number;
   presets: number;
   variables: number;
+  /** Pasted only when clicked, so counted rather than listed with the commands that run on their own. */
+  snippets: number;
   /** Which settings groups the file would overwrite or merge. */
   settings: string[];
 }
@@ -165,6 +171,7 @@ export function previewBackup(bundle: ParsedBackup): BackupPreview {
     workspaces: bundle.workspaces?.length ?? 0,
     presets: bundle.presets?.length ?? 0,
     variables: bundle.globalVariables?.length ?? 0,
+    snippets: bundle.snippets?.length ?? 0,
     settings,
   };
 }
@@ -241,5 +248,9 @@ export async function importAll(bundle: ParsedBackup): Promise<void> {
 
   for (const w of bundle.workspaces ?? []) {
     await ipc.workspaceImport(JSON.stringify(w));
+  }
+
+  for (const s of bundle.snippets ?? []) {
+    await ipc.snippetsSave({ ...s, id: "", createdAt: "" });
   }
 }

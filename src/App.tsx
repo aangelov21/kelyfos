@@ -16,6 +16,7 @@ import { getWorkspace } from "./lib/workspaceHandles";
 import { useAgentsStore } from "./stores/agents";
 import { useConnectionsStore } from "./stores/connections";
 import { usePresetsStore } from "./stores/presets";
+import { useSnippetsStore } from "./stores/snippets";
 import { useSettingsStore } from "./stores/settings";
 import { useWorkspacesStore } from "./stores/workspaces";
 
@@ -136,6 +137,7 @@ function App() {
         await Promise.all([
           useConnectionsStore.getState().load(),
           usePresetsStore.getState().load(),
+          useSnippetsStore.getState().load(),
           useWorkspacesStore.getState().load(),
         ]);
         await useWorkspacesStore.getState().restoreSession();
