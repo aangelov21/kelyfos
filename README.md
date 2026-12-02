@@ -233,9 +233,10 @@ releases go through CI.
 
 ## Status
 
-Implemented: connections, workspaces, multi-pane terminal layouts, variables
-(global → workspace → terminal), startup tasks, import/export, themes, session
-restoration, shell integration, and Claude Code awareness.
+Implemented: hosts with jump hosts and port forwarding, snippets, workspaces,
+multi-pane terminal layouts, variables (global → workspace → terminal), startup
+tasks, import/export, themes, session restoration, shell integration, and
+Claude Code awareness. What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Planned (stub in `src-tauri/src/modules/mcp`): MCP server and per-workspace
 permissions.
