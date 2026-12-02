@@ -1,0 +1,51 @@
+# Security
+
+## Reporting a vulnerability
+
+Please report it privately, not in a public issue:
+
+1. Open the repository's **Security** tab on GitHub.
+2. Choose **Report a vulnerability**.
+
+Include what you found, how to reproduce it, and the version (Settings →
+Advanced, or the installer's file name). Please allow time for a fix before you
+disclose it.
+
+## Supported versions
+
+Only the latest release gets fixes. Kelyfos can update itself: Settings →
+Advanced → *Check for updates*.
+
+## What Kelyfos defends against
+
+- **Files you import** (backups, exported spaces, `~/.ssh/config`) are untrusted.
+  - They are shown in a preview first, and nothing in them runs until you open
+    it.
+  - Host fields are validated before they reach `ssh`.
+- **What reaches `ssh`.** The client is started with an argument list, never
+  through a shell. A host, username or key path that could be read as an
+  option is refused.
+- **Terminal output and names.**
+  - Control characters are stripped from names and errors before they are
+    shown.
+  - Terminal links open only if they are `http` or `https`.
+- **Claude Code hook events** are parsed, matched to a live terminal and never
+  executed.
+- **The interface.**
+  - A content security policy allows no remote scripts and no outside
+    connections.
+  - The app can read or write a file only after you pick it in a dialog.
+- **Updates** are signed. An update without a valid signature for this
+  repository's key is refused.
+- **Commands typed for you** (startup tasks, snippets run on their hosts) are
+  never typed into a password, passphrase or host-key question.
+
+## What it does not defend against
+
+- **Malware, or another person, with access to your user account.** They can
+  read the app's database, like anything else you can read.
+- **The servers you connect to, and OpenSSH itself.** Their security is their
+  own.
+- **Secrets you put in snippets or variables.** These are stored as plain text.
+
+How data is stored and what leaves your computer is in [PRIVACY.md](PRIVACY.md).
