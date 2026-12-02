@@ -78,28 +78,44 @@ side follows.
    typed once and never again.
 7. **Files, step 1** (S). A "Files" action on a host opens OpenSSH's `sftp` in a
    tab: same sign-in, same jump host, works today with no new transport.
-8. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
+8. **Sync between computers** (M). No server of ours and no account: in
+   Settings you pick a folder you already sync (Google Drive, OneDrive,
+   Dropbox, iCloud), and Kelyfos keeps an encrypted file there with the hosts,
+   snippets, presets and spaces, merged record by record on the other side.
+   Encrypted before it leaves the machine, with a sync passphrase that never
+   does, using a known format (age, or libsodium with Argon2id), not crypto of
+   our own; the cloud only ever holds ciphertext. A lost passphrase cannot be
+   recovered, on purpose. Private keys are not synced: one key per machine, or
+   an agent.
+9. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
    Credential Manager, macOS Keychain) and handed to ssh through
-   `SSH_ASKPASS`, never stored by the app itself.
-9. **Broadcast** (S). Type into several terminals at once, with a clear marker on
+   `SSH_ASKPASS`, never stored by the app itself. They join the sync only
+   when chosen, inside the encrypted file, and only after an outside review of
+   the sync encryption.
+10. **Broadcast** (S). Type into several terminals at once, with a clear marker on
    every tab that is receiving.
-10. **Agents talk to each other** (L). The MCP server stubbed in
+11. **Agents talk to each other** (L). The MCP server stubbed in
    `modules/mcp` gives every Claude `list_agents`, `send_message` and
    `read_messages`, so one agent can ask another directly ("what does this
    function take in project A?"). Everything shows in the team's timeline, and
    a message from another agent is untrusted input like any other. Comes after
    teams, once the hand-driven version has shown what is worth automating.
-11. **Files, step 2** (L). A real file browser beside the terminal: list,
+12. **Files, step 2** (L). A real file browser beside the terminal: list,
     upload, download, drag and drop. Needs an SFTP client inside the app
     (russh), with its own handling of keys, agent and known hosts, which is why
     it comes after the steps that reuse OpenSSH.
-12. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
+13. **Presets fold into hosts** (M, UX7). A host's startup commands, instead of
     a separate list. Changes stored data, so it ships with a migration.
-13. **Simpler settings** (S). Basic and Advanced, with the options most people
+14. **Simpler settings** (S). Basic and Advanced, with the options most people
     never touch out of the first view.
 
 ## Later
 
+- Sync, step 2: "Connect Google Drive" from inside the app, for those without
+  the Drive client. Google sign-in (OAuth) grants access to an app folder in
+  their Drive and nothing else; it is not a Kelyfos account. Needs the app
+  registered with Google, a published privacy policy, and likely Google's
+  review.
 - known_hosts viewer: see and remove host keys without a text editor.
 - Tab colour from the host's tag, so production tabs stand out.
 - Import hosts from Termius and PuTTY.
