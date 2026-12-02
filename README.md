@@ -30,7 +30,8 @@ terminal. When it exits, the tab offers to reconnect.
 ## Install
 
 Download the installer for your platform from the
-[latest release](https://github.com/alexandrosang21/kelyfos/releases/latest).
+[latest release](https://github.com/alexandrosang21/kelyfos/releases/latest). The project page is
+[alexandrosang21.github.io/kelyfos](https://alexandrosang21.github.io/kelyfos/).
 
 Kelyfos is not code-signed. On macOS, Gatekeeper will refuse the first launch —
 right-click the app → **Open**, or allow it under *System Settings → Privacy &
