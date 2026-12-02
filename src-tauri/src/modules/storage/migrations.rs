@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS connections (
   auth_method TEXT NOT NULL DEFAULT 'password',
   key_path TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  jump_host_id TEXT REFERENCES connections(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -96,20 +97,37 @@ pub struct Migration {
 /// Ordered by version, ascending. **A shipped migration is immutable** —
 /// editing one leaves every user who already ran it on the old behaviour.
 ///
-/// Empty, and version 0 is the baseline: `SCHEMA` above *is* the 1.0 shape, so
-/// every install gets it in one batch and no step ever runs. The three steps
+/// Version 0 is the baseline: the `SCHEMA` the first release shipped with.
+/// Every step from 1 on changes a database that already exists, and the
+/// column it adds is in `SCHEMA` too, for fresh installs. The three steps
 /// that used to live here were pre-release archaeology — two of them (add
 /// `connections.error_patterns`, then drop it again) cancelled out exactly, and
 /// the third only added columns `SCHEMA` already declares. Collapsing them was
 /// safe precisely once, before the first public release; from the first tagged
 /// build onward the immutability rule above applies and a change goes in as a
 /// new step, never by editing `SCHEMA` alone.
-const MIGRATIONS: &[Migration] = &[];
+const MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "add connections.jump_host_id",
+    run: add_jump_host_id,
+}];
 
-/// Unused while `MIGRATIONS` is empty, but the idiom every step should use:
-/// checking first is what makes a step safe to re-run against a database that
-/// already has the column.
-#[allow(dead_code)]
+/// v1: hosts reached through another saved host (`ssh -J`). The reference
+/// clears itself when that host is deleted, so a host never points at nothing;
+/// it then simply connects directly. Appended by ALTER TABLE, so on an
+/// upgraded install it is the last column rather than where SCHEMA puts it;
+/// rows are read by name, so the order is never seen.
+fn add_jump_host_id(tx: &Transaction) -> rusqlite::Result<()> {
+    if !has_column(tx, "connections", "jump_host_id")? {
+        tx.execute_batch(
+            "ALTER TABLE connections ADD COLUMN jump_host_id TEXT \n             REFERENCES connections(id) ON DELETE SET NULL",
+        )?;
+    }
+    Ok(())
+}
+
+/// The idiom every step uses: checking first is what makes a step safe to
+/// re-run against a database that already has the column.
 pub fn has_column(tx: &Transaction, table: &str, column: &str) -> rusqlite::Result<bool> {
     let mut stmt = tx.prepare(&format!("PRAGMA table_info({table})"))?;
     let mut rows = stmt.query([])?;
@@ -310,12 +328,33 @@ mod tests {
         rows.map(|r| r.unwrap()).collect()
     }
 
-    /// An existing database sitting at the baseline: the current schema, with
-    /// rows in it, `user_version` still 0. That is what every install looks
-    /// like until the first real migration ships, so it is the starting state
-    /// the step tests below need — a database that is *not* empty, so
-    /// `apply_steps` treats it as an upgrade rather than a birth.
+    /// The connections table as version 0 shipped it, before `jump_host_id`.
+    /// Kept verbatim: it is what every existing install still has on disk.
+    const V0_CONNECTIONS: &str = r#"
+        CREATE TABLE connections (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          host TEXT NOT NULL,
+          port INTEGER NOT NULL DEFAULT 22,
+          username TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          icon TEXT NOT NULL DEFAULT 'server',
+          color TEXT NOT NULL DEFAULT '#6ea8fe',
+          tags TEXT NOT NULL DEFAULT '[]',
+          folder TEXT NOT NULL DEFAULT '',
+          auth_method TEXT NOT NULL DEFAULT 'password',
+          key_path TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );"#;
+
+    /// An existing database sitting at the baseline, as every install before
+    /// v1 is: the version 0 tables, with rows in them, `user_version` 0. Not
+    /// empty, so `apply_steps` treats it as an upgrade rather than a birth.
+    /// The connections table goes in first in its v0 shape; the schema batch
+    /// after it then leaves it alone, exactly as on a real upgrade.
     fn seed_baseline(conn: &SqlConnection) {
+        conn.execute_batch(V0_CONNECTIONS).unwrap();
         create_schema(conn).unwrap();
         conn.execute_batch(
             r#"
@@ -354,13 +393,12 @@ mod tests {
         assert_eq!(spy.calls(), 0, "a new database has nothing to snapshot");
     }
 
-    /// The everyday case while `MIGRATIONS` is empty: a database with rows in
-    /// it opens, gains nothing, loses nothing, and is not snapshotted. The row
-    /// assertions are the real point — every column `row_to_*` reads must be
-    /// present, because one missing column fails the whole list query and
-    /// empties the sidebar rather than blanking a field.
+    /// Every install from before v1: it is snapshotted once, migrated, and loses
+    /// nothing. The row assertions are the real point — every column `row_to_*`
+    /// reads must be present, because one missing column fails the whole list
+    /// query and empties the sidebar rather than blanking a field.
     #[test]
-    fn baseline_database_opens_without_migrating() {
+    fn baseline_database_upgrades_and_keeps_its_rows() {
         let dir = TempDir::new();
         let spy = SpyBackup::new(&dir.0);
         let mut conn = open(&dir.db());
@@ -370,7 +408,7 @@ mod tests {
         apply(&mut conn, &spy.f()).unwrap();
 
         assert_eq!(user_version(&conn).unwrap(), latest_version());
-        assert_eq!(spy.calls(), 0, "nothing migrated, so nothing to snapshot");
+        assert_eq!(spy.calls(), 1, "an upgrade is snapshotted before its first step");
         assert!(tables(&conn).contains(&"presets".to_string()));
 
         let ws = conn
@@ -392,6 +430,7 @@ mod tests {
             .query_row("SELECT * FROM connections WHERE id='c1'", [], super::super::row_to_connection)
             .unwrap();
         assert_eq!(c.host, "example.test");
+        assert_eq!(c.jump_host_id, None, "added by v1, empty for existing hosts");
 
         // The whole point: the list queries the UI runs must not error.
         let mut stmt = conn.prepare("SELECT * FROM presets").unwrap();
@@ -405,7 +444,8 @@ mod tests {
         let mut conn = open(&dir.db());
         seed_baseline(&conn);
         apply(&mut conn, &spy.f()).unwrap();
-        assert_eq!(spy.calls(), 0);
+        // The upgrade itself is snapshotted; what follows is an ordinary launch.
+        let after_upgrade = spy.calls();
 
         // A step that would blow up proves no step is reached the second time.
         let landmine = [Migration {
@@ -416,7 +456,36 @@ mod tests {
         apply_steps(&mut conn, &landmine, &spy.f()).unwrap();
 
         assert_eq!(user_version(&conn).unwrap(), latest_version());
-        assert_eq!(spy.calls(), 0, "no snapshot on an ordinary launch");
+        assert_eq!(spy.calls(), after_upgrade, "no snapshot on an ordinary launch");
+    }
+
+    /// v1 on its own terms: the column arrives on an existing table, running
+    /// the step again is harmless, and deleting a jump host leaves the hosts
+    /// that used it connecting directly instead of pointing at nothing.
+    #[test]
+    fn jump_host_column_is_added_and_cleared_on_delete() {
+        let dir = TempDir::new();
+        let spy = SpyBackup::new(&dir.0);
+        let mut conn = open(&dir.db());
+        seed_baseline(&conn);
+        apply(&mut conn, &spy.f()).unwrap();
+
+        let tx = conn.transaction().unwrap();
+        assert!(has_column(&tx, "connections", "jump_host_id").unwrap());
+        add_jump_host_id(&tx).unwrap();
+        tx.commit().unwrap();
+
+        conn.execute_batch(
+            "INSERT INTO connections (id, name, host, username, created_at, updated_at, jump_host_id)
+               VALUES ('c2', 'inner', '10.0.0.2', 'root', 't0', 't1', 'c1');
+             DELETE FROM terminals WHERE connection_id = 'c1';
+             DELETE FROM connections WHERE id = 'c1';",
+        )
+        .unwrap();
+        let jump: Option<String> = conn
+            .query_row("SELECT jump_host_id FROM connections WHERE id = 'c2'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(jump, None);
     }
 
     #[test]

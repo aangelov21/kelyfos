@@ -226,6 +226,9 @@ pub fn workspace_import(db: tauri::State<Db>, json_text: String) -> Result<Impor
                                 folder: ec.folder.clone(),
                                 auth_method: ec.auth_method,
                                 key_path: ec.key_path.clone(),
+                                // Not exported: it names a host by its id on
+                                // the machine that wrote the file.
+                                jump_host_id: None,
                                 created_at: String::new(),
                                 updated_at: String::new(),
                             },

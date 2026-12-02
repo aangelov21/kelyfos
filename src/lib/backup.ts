@@ -190,9 +190,21 @@ export async function importAll(bundle: ParsedBackup): Promise<void> {
   // Imported connections get fresh ids, so remember the mapping — a preset's
   // connectionId still points at the id the backup was written with.
   const connectionIds = new Map<string, string>();
+  const savedById = new Map<string, Connection>();
   for (const c of bundle.connections ?? []) {
-    const saved = await ipc.connectionsSave({ ...c, id: "" });
+    // Saved without its jump host first: that is another host's *old* id,
+    // which may not have been created yet, and the backend refuses a jump
+    // host it cannot find.
+    const saved = await ipc.connectionsSave({ ...c, id: "", jumpHostId: null });
     connectionIds.set(c.id, saved.id);
+    savedById.set(c.id, saved);
+  }
+  // Then each jump host, mapped to the host it became here. One the backup
+  // did not contain is dropped, so that host connects directly.
+  for (const c of bundle.connections ?? []) {
+    const jump = c.jumpHostId ? connectionIds.get(c.jumpHostId) : undefined;
+    const saved = savedById.get(c.id);
+    if (jump && saved) await ipc.connectionsSave({ ...saved, jumpHostId: jump });
   }
 
   for (const entry of bundle.presets ?? []) {

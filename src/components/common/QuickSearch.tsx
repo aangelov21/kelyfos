@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { parseAddress } from "../../lib/address";
-import { hostAddress } from "../../lib/hosts";
+import { hostAddress, hostLine } from "../../lib/hosts";
 import { findSavedHost, goToConnection, quickConnect } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
 import { noAutoAssist } from "../../lib/inputProps";
@@ -102,7 +102,7 @@ export function QuickSearch({ onClose }: Props) {
         key: `c:${c.id}`,
         group: "Hosts",
         label: c.name,
-        sub: hostAddress(c),
+        sub: hostLine(c, connections),
         run: () => goToConnection(c),
       }));
 
