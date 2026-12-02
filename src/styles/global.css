@@ -77,9 +77,13 @@ body {
   padding-right: 0;
 }
 
+/* Pushed to the right edge by its own margin. The settings button used to sit
+   between the logo and these and did the pushing; once it moved to the
+   sidebar, the controls followed the logo to the left. */
 .window-controls {
   display: flex;
   align-self: stretch;
+  margin-left: auto;
 }
 
 /* 46px wide and full bar height, matching the system's own caption buttons.
@@ -115,24 +119,6 @@ body {
   pointer-events: none;
 }
 
-.titlebar-btn {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 6px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.titlebar-btn:hover {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
 
 /* ---------- Sidebar ---------- */
 
