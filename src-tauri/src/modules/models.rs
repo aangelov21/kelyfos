@@ -308,6 +308,50 @@ pub struct TerminalDef {
 
 /// A saved command, sent to a terminal on request. Pasted, not run, unless
 /// the user asks for both: a command in a list is one misclick from running.
+/// Agents working on one task together: each member is the terminal a Claude
+/// session runs in, with the role it plays, and the rules say whose result goes
+/// to whom when that agent finishes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Team {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub members: Vec<TeamMember>,
+    #[serde(default)]
+    pub rules: Vec<TeamRule>,
+    /// Forwards allowed after each message from the user, so two agents that
+    /// forward to each other stop instead of talking forever.
+    #[serde(default = "default_max_rounds")]
+    pub max_rounds: u32,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+pub const MAX_TEAM_ROUNDS: u32 = 50;
+
+fn default_max_rounds() -> u32 {
+    6
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamMember {
+    pub terminal_id: String,
+    #[serde(default)]
+    pub role: String,
+}
+
+/// When the agent in `from` finishes, its last answer is sent to `to`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamRule {
+    pub from: String,
+    pub to: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snippet {

@@ -18,6 +18,7 @@ import { useAgentsStore } from "./stores/agents";
 import { useConnectionsStore } from "./stores/connections";
 import { usePresetsStore } from "./stores/presets";
 import { useSnippetsStore } from "./stores/snippets";
+import { useTeamsStore } from "./stores/teams";
 import { useSettingsStore } from "./stores/settings";
 import { useWorkspacesStore } from "./stores/workspaces";
 
@@ -140,6 +141,7 @@ function App() {
           useConnectionsStore.getState().load(),
           usePresetsStore.getState().load(),
           useSnippetsStore.getState().load(),
+          useTeamsStore.getState().load(),
           useWorkspacesStore.getState().load(),
         ]);
         await useWorkspacesStore.getState().restoreSession();

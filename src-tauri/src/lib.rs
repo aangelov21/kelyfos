@@ -101,6 +101,9 @@ pub fn run() {
             storage::snippets_list,
             storage::snippets_save,
             storage::snippets_delete,
+            storage::teams_list,
+            storage::teams_save,
+            storage::teams_delete,
             storage::presets_list,
             storage::presets_save,
             storage::presets_delete,
@@ -138,6 +141,7 @@ pub fn run() {
             agent::stats::claude_session_stats,
             agent::stats::claude_daily_stats,
             agent::stats::git_branch,
+            agent::stats::claude_last_message,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

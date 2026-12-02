@@ -92,6 +92,30 @@ export interface TerminalDef {
  * then on — editing a preset never changes terminals already open.
  */
 /** A saved command (see models.rs Snippet). Pasted on request, run only when asked. */
+/** Agents working on one task together; see Team in models.rs. */
+export interface Team {
+  id: string;
+  name: string;
+  members: TeamMember[];
+  rules: TeamRule[];
+  /** Forwards allowed after each message from the user. */
+  maxRounds: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeamMember {
+  /** The terminal the agent runs in. */
+  terminalId: string;
+  role: string;
+}
+
+/** When `from` finishes, its last answer is sent to `to`. */
+export interface TeamRule {
+  from: string;
+  to: string;
+}
+
 export interface Snippet {
   id: string;
   name: string;
