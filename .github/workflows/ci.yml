@@ -1,0 +1,63 @@
+name: ci
+
+# Every pull request, and main after each merge: the typecheck, the frontend
+# build and the Rust tests, on the two platforms the app is for. No bundling
+# and no signing; that is release.yml's job, and it has no secrets here.
+#
+# macOS matters even while nobody runs the app there: a Windows-only
+# `cargo check` cannot see code behind cfg(unix), which is how a compile
+# break once shipped, and the process classifier is kept free of cfg so the
+# macOS run covers its Windows logic too (see CLAUDE.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      # Each platform's result is worth having on its own.
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, macos-latest]
+
+    runs-on: ${{ matrix.platform }}
+    # Apple Silicon runners have sat in GitHub's queue before (release.yml);
+    # a stuck job should end rather than hold the check open for hours.
+    timeout-minutes: 45
+
+    # Pinned to full commit SHAs, as in release.yml; Dependabot proposes bumps.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "./src-tauri -> target"
+          key: ci
+
+      - run: npm ci
+
+      # `tsc && vite build`. The build is needed as well as the typecheck:
+      # generate_context! embeds ../dist, and the Rust side does not compile
+      # without it.
+      - run: npm run build
+
+      - run: cargo test
+        working-directory: src-tauri
