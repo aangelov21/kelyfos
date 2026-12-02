@@ -65,6 +65,10 @@ export const ipc = {
   spaceListDir: (spaceId: string, rel: string) => invoke<DirEntry[]>("space_list_dir", { spaceId, rel }),
   spaceOpenFile: (spaceId: string, rel: string) => invoke<void>("space_open_file", { spaceId, rel }),
 
+  /** A new ed25519 key in ~/.ssh, for "Make a key for me". */
+  sshGenerateKey: (host: string) =>
+    invoke<{ privatePath: string; publicKey: string }>("ssh_generate_key", { host }),
+
   modsList: () => invoke<ModInfo[]>("mods_list"),
   /** A mod's script ("main") or stylesheet ("style"), as its manifest names it. */
   modRead: (id: string, which: "main" | "style") => invoke<string>("mod_read", { id, which }),
