@@ -743,6 +743,22 @@ pub async fn pty_open(
         }
     });
 
+    // Saved passwords, typed at OpenSSH's own prompt for each host, once each
+    // (modules/host_secrets). Read from the keychain here and never sent to
+    // the page. An sftp tab prints the same prompt, so it is answered too.
+    if let Some(c) = &conn {
+        let secrets = crate::modules::host_secrets::secrets_for(c, &jumps);
+        if !secrets.is_empty() {
+            crate::modules::host_secrets::autotype(
+                secrets,
+                tx.clone(),
+                started,
+                output_tail.clone(),
+                last_output_ms.clone(),
+            );
+        }
+    }
+
     // Startup tasks are bytes into the session, typed the way a user would; on
     // a connection they reach the remote shell.
     let mut queued = startup_tasks;

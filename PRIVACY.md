@@ -18,9 +18,14 @@ macOS.
 
   It is not encrypted on disk. Your operating system account protects it, the
   same way it protects your other files.
-- **No passwords.** Kelyfos never sees them: OpenSSH asks for them in the
-  terminal. Snippets and variables are stored as plain text, so do not keep
-  secrets in them.
+- **No passwords in `app.db`.** By default Kelyfos never sees them: OpenSSH
+  asks for them in the terminal.
+  - If you save a password for a host, it is kept in the system keychain
+    (Windows Credential Manager, macOS Keychain), not in Kelyfos's files.
+  - It is typed only at ssh's own prompt for that host.
+  - It is never synced or exported.
+- **Snippets and variables** are stored as plain text, so do not keep secrets in
+  them.
 - **`backups/`** holds a copy of the database taken before each schema upgrade,
   plus any backups you export.
 - **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, and

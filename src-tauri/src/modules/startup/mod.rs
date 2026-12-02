@@ -60,7 +60,7 @@ fn waiting_on_human(line: &str, asked: Option<&str>) -> bool {
 
 /// The text of a terminal stream without its escape sequences (CSI and OSC),
 /// enough for reading a prompt line.
-fn strip_escapes(s: &str) -> String {
+pub(crate) fn strip_escapes(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
