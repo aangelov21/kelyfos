@@ -84,6 +84,18 @@ export interface TerminalDef {
  * startup tasks and variables into a new terminal, which is independent from
  * then on — editing a preset never changes terminals already open.
  */
+/** A saved command (see models.rs Snippet). Pasted on request, run only when asked. */
+export interface Snippet {
+  id: string;
+  name: string;
+  command: string;
+  description: string;
+  tags: string[];
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Preset {
   id: string;
   name: string;

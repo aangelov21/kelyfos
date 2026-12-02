@@ -8,6 +8,7 @@ import type {
   ImportResult,
   Preset,
   SessionStats,
+  Snippet,
   SshConfigScan,
   TerminalDef,
   Variable,
@@ -46,6 +47,11 @@ export const ipc = {
   presetsList: () => invoke<Preset[]>("presets_list"),
   presetsSave: (preset: Preset) => invoke<Preset>("presets_save", { preset }),
   presetsDelete: (id: string) => invoke<void>("presets_delete", { id }),
+
+  // Snippets
+  snippetsList: () => invoke<Snippet[]>("snippets_list"),
+  snippetsSave: (snippet: Snippet) => invoke<Snippet>("snippets_save", { snippet }),
+  snippetsDelete: (id: string) => invoke<void>("snippets_delete", { id }),
   /** Snapshots a preset's variables onto a newly created terminal. */
   presetCopyVariables: (presetId: string, terminalId: string) =>
     invoke<void>("preset_copy_variables", { presetId, terminalId }),

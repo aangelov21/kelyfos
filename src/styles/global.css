@@ -450,6 +450,30 @@ body {
   color: var(--text-muted);
 }
 
+/* A snippet row borrows the host row's shape: a glyph where the avatar is,
+   the name over the command's first line. */
+.host-avatar.snippet-glyph {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: -0.5px;
+}
+
+.snippet-line {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  white-space: nowrap;
+}
+
+/* The command field: a command is code, and long ones are read line by line. */
+textarea.snippet-command {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 96px;
+  white-space: pre;
+  overflow-x: auto;
+}
+
 /* "No matching …" while searching: text, not a row to click. */
 .sidebar-item.sidebar-empty,
 .sidebar-item.sidebar-empty:hover {

@@ -4,6 +4,8 @@ import { parseAddress } from "../../lib/address";
 import { hostAddress, hostLine } from "../../lib/hosts";
 import { findSavedHost, goToConnection, quickConnect } from "../../lib/openConnection";
 import { openPresetTerminal } from "../../lib/openPreset";
+import { sendSnippet } from "../../lib/snippets";
+import { useSnippetsStore } from "../../stores/snippets";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
@@ -78,6 +80,7 @@ export function QuickSearch({ onClose }: Props) {
   const openWorkspace = useWorkspacesStore((s) => s.open);
   const connections = useConnectionsStore((s) => s.connections);
   const presets = usePresetsStore((s) => s.presets);
+  const snippets = useSnippetsStore((s) => s.snippets);
   const byWorkspace = useTerminalsStore((s) => s.byWorkspace);
   const statuses = useTerminalsStore((s) => s.statuses);
   const agents = useAgentsStore((s) => s.byTerminal);
@@ -125,6 +128,24 @@ export function QuickSearch({ onClose }: Props) {
       run: () => openWorkspace(w.id),
     })));
 
+    // A snippet is pasted into the terminal the user was last in, as a click
+    // on it in the sidebar does. With no terminal to send it to, the palette
+    // stays open and says so.
+    for (const s of [...snippets].sort((a, b) => a.name.localeCompare(b.name))) {
+      out.push({
+        key: `s:${s.id}`,
+        group: "Snippets",
+        label: s.name,
+        sub: s.command.split("\n")[0],
+        run: async () => {
+          if (!(await sendSnippet(s, false))) {
+            throw new Error("Click into a terminal first, then pick the snippet.");
+          }
+        },
+        waits: true,
+      });
+    }
+
     // A preset opens the same way, with its settings copied onto the terminal.
     for (const p of presets) {
       out.push({
@@ -136,7 +157,7 @@ export function QuickSearch({ onClose }: Props) {
       });
     }
     return out;
-  }, [workspaces, connections, presets, byWorkspace, statuses, agents, heuristics, finished, activity, activeId, openWorkspace]);
+  }, [workspaces, connections, presets, snippets, byWorkspace, statuses, agents, heuristics, finished, activity, activeId, openWorkspace]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
