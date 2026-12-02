@@ -65,6 +65,21 @@ CREATE TABLE IF NOT EXISTS presets (
   updated_at TEXT NOT NULL
 );
 
+-- Saved commands. A table that is new as a whole needs no migration step:
+-- this batch runs on every launch, existing installs included, and
+-- IF NOT EXISTS creates it there too. Only a column added to a table that
+-- already exists has to be a step.
+CREATE TABLE IF NOT EXISTS snippets (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  command TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS variables (
   id TEXT PRIMARY KEY,
   scope TEXT NOT NULL,
@@ -402,6 +417,7 @@ mod tests {
                 "connections",
                 "presets",
                 "settings",
+                "snippets",
                 "terminals",
                 "variables",
                 "workspaces"
@@ -427,6 +443,10 @@ mod tests {
         assert_eq!(user_version(&conn).unwrap(), latest_version());
         assert_eq!(spy.calls(), 1, "an upgrade is snapshotted before its first step");
         assert!(tables(&conn).contains(&"presets".to_string()));
+        assert!(
+            tables(&conn).contains(&"snippets".to_string()),
+            "a new table reaches an existing install through SCHEMA alone"
+        );
 
         let ws = conn
             .query_row("SELECT * FROM workspaces WHERE id='w1'", [], super::super::row_to_workspace)

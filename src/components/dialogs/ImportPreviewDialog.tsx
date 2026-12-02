@@ -36,6 +36,7 @@ export function ImportPreviewDialog({ preview, onConfirm, onClose }: Props) {
     preview.workspaces && `${preview.workspaces} workspace${preview.workspaces === 1 ? "" : "s"}`,
     preview.presets && `${preview.presets} preset${preview.presets === 1 ? "" : "s"}`,
     preview.variables && `${preview.variables} global variable${preview.variables === 1 ? "" : "s"}`,
+    preview.snippets && `${preview.snippets} snippet${preview.snippets === 1 ? "" : "s"}`,
     ...preview.settings,
   ].filter(Boolean);
 

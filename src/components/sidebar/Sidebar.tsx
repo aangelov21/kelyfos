@@ -10,7 +10,9 @@ import { openPresetTerminal } from "../../lib/openPreset";
 import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
-import type { Connection, Preset, Workspace } from "../../lib/types";
+import type { Connection, Preset, Snippet, Workspace } from "../../lib/types";
+import { sendSnippet } from "../../lib/snippets";
+import { useSnippetsStore } from "../../stores/snippets";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { usePresetsStore } from "../../stores/presets";
@@ -24,6 +26,7 @@ import { ScrollArea } from "../common/ScrollArea";
 import { TagChip } from "../common/TagChip";
 import { ConnectionDialog } from "../dialogs/ConnectionDialog";
 import { PresetDialog } from "../dialogs/PresetDialog";
+import { SnippetDialog } from "../dialogs/SnippetDialog";
 import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
 import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
 
@@ -66,6 +69,16 @@ function SearchIcon() {
     >
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+/** A prompt: a saved command. */
+function SnippetsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="m7 10 3 2-3 2M12 15h5" />
     </svg>
   );
 }
@@ -142,6 +155,10 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
   const removePreset = usePresetsStore((s) => s.remove);
   const duplicatePreset = usePresetsStore((s) => s.duplicate);
 
+  const snippets = useSnippetsStore((s) => s.snippets);
+  const removeSnippet = useSnippetsStore((s) => s.remove);
+  const duplicateSnippet = useSnippetsStore((s) => s.duplicate);
+
   const byWorkspace = useTerminalsStore((s) => s.byWorkspace);
   const statuses = useTerminalsStore((s) => s.statuses);
   const agents = useAgentsStore((s) => s.byTerminal);
@@ -180,6 +197,12 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
   const [importingConfig, setImportingConfig] = useState(false);
   const [editPreset, setEditPreset] = useState<Preset | null>(null);
   const [creatingPreset, setCreatingPreset] = useState(false);
+  const [editSnippet, setEditSnippet] = useState<Snippet | null>(null);
+  const [creatingSnippet, setCreatingSnippet] = useState(false);
+  // Said under the section for a moment when there is no terminal to send to;
+  // a snippet that silently does nothing reads as broken.
+  const [snippetNotice, setSnippetNotice] = useState("");
+  const noticeTimer = useRef<number | undefined>(undefined);
 
   const filteredWorkspaces = useMemo(() => {
     // The rail has no search field, so a query left behind before collapsing
@@ -231,6 +254,23 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
     }
     return hosts;
   }, [openIds, byWorkspace, statuses]);
+
+  const filteredSnippets = useMemo(() => {
+    const q = wsSearch.toLowerCase();
+    return snippets
+      .filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) || s.command.toLowerCase().includes(q)
+      )
+      .sort(byName);
+  }, [snippets, wsSearch]);
+
+  const runSnippet = async (s: Snippet, run: boolean) => {
+    if (await sendSnippet(s, run)) return;
+    setSnippetNotice("Click into a terminal first, then the snippet.");
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setSnippetNotice(""), 3500);
+  };
 
   const filteredPresets = useMemo(() => {
     const q = wsSearch.toLowerCase();
@@ -364,6 +404,31 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
     });
   };
 
+  const snippetMenu = (e: React.MouseEvent, s: Snippet) => {
+    e.preventDefault();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: "Paste", onClick: () => runSnippet(s, false) },
+        { label: "Paste and run", onClick: () => runSnippet(s, true) },
+        { label: "Edit…", onClick: () => setEditSnippet(s) },
+        { label: "Duplicate", onClick: () => duplicateSnippet(s.id) },
+        { separator: true, label: "" },
+        {
+          label: "Delete",
+          danger: true,
+          onClick: () =>
+            setConfirming({
+              title: "Delete snippet",
+              message: `Delete snippet "${s.name}"?`,
+              onConfirm: () => removeSnippet(s.id),
+            }),
+        },
+      ],
+    });
+  };
+
   const workspaceDot = (w: Workspace) =>
     workspaceStatus(byWorkspace[w.id], statuses, {
       agents,
@@ -398,6 +463,15 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
           onClose={() => {
             setCreatingConnection(false);
             setEditConnection(null);
+          }}
+        />
+      )}
+      {(creatingSnippet || editSnippet) && (
+        <SnippetDialog
+          snippet={editSnippet}
+          onClose={() => {
+            setCreatingSnippet(false);
+            setEditSnippet(null);
           }}
         />
       )}
@@ -639,6 +713,42 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
             under it only repeated that, three times over on a first launch. */}
         {filteredWorkspaces.length === 0 && wsSearch && (
           <div className="sidebar-item sidebar-empty">No matching workspaces</div>
+        )}
+
+        <div className="sidebar-section-title">
+          <span className="section-label">
+            <SnippetsIcon />
+            Snippets
+          </span>
+          <button title="New snippet" onClick={() => setCreatingSnippet(true)}>＋</button>
+        </div>
+        {filteredSnippets.map((s) => (
+          <div
+            key={s.id}
+            className="sidebar-item host-item snippet-item"
+            // Pastes, never runs: a click in a list is too easy to make by
+            // accident for the command to execute on it. Running is in the
+            // context menu, one deliberate step further.
+            onClick={(e) => {
+              if (e.detail <= 1) runSnippet(s, false);
+            }}
+            onContextMenu={(e) => snippetMenu(e, s)}
+            title={[s.name, s.command, s.description, "Click to paste into the terminal you were in; right-click to run it."]
+              .filter(Boolean)
+              .join("\n\n")}
+          >
+            <span className="host-avatar untagged snippet-glyph">{"›_"}</span>
+            <span className="host-text">
+              <span className="item-name">{s.name}</span>
+              <span className="host-address snippet-line">{s.command.split("\n")[0]}</span>
+            </span>
+          </div>
+        ))}
+        {filteredSnippets.length === 0 && wsSearch && (
+          <div className="sidebar-item sidebar-empty">No matching snippets</div>
+        )}
+        {snippetNotice && (
+          <div className="sidebar-item sidebar-empty" role="status">{snippetNotice}</div>
         )}
 
         <div className="sidebar-section-title">
