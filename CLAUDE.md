@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Kelyfos — a local-first SSH/terminal workspace manager. Tauri 2 (Rust) shell around a
+Kelyfos — a local-first home for projects (spaces) and the agents in them, with an
+SSH client as a separate hosts mode. Tauri 2 (Rust) shell around a
 React 19 + TypeScript + Zustand frontend, xterm.js terminals, FlexLayout docking,
 SQLite storage. No server, no accounts, no telemetry.
 
@@ -120,6 +121,13 @@ Two independent signals feed the agent side, both optional:
 - `src/components/layout/WorkspaceView.tsx` — hosts one FlexLayout `Model` per
   workspace, persisted verbatim into `workspaces.layout` and saved debounced
   (500 ms) through `useWorkspacesStore.saveLayout`.
+- Spaces and the hosts area are both rows of `workspaces`, told apart by
+  `kind` ("space" | "hosts"); the UI says "space" where the code says
+  workspace. `useWorkspacesStore.mode` follows the active one's kind, so
+  reaching a tab switches the sidebar's mode with it. Every ssh session opens
+  in the single hosts area (`hostsArea()` in `lib/openConnection.ts`), local
+  shells in a space (`targetSpace()`), and a space's `folder` is where its
+  local terminals start.
 - `src/lib/workspaceHandles.ts` — registry letting code outside the FlexLayout
   tree (quick search, Cmd+W) act on a workspace's grid.
 - `src/components/common/Select.tsx` — every dropdown in the app; there are no

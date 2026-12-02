@@ -1,4 +1,5 @@
 import { ipc } from "./ipc";
+import { hostsArea, targetSpace } from "./openConnection";
 import type { Preset } from "./types";
 import { useTerminalsStore } from "../stores/terminals";
 import { useWorkspacesStore } from "../stores/workspaces";
@@ -36,27 +37,12 @@ export async function terminalFromPreset(
 }
 
 /**
- * Open a preset as a terminal in the focused pane of the active workspace,
- * falling back to an auto-created "Terminals" workspace when none is open.
- * Same shape as openConnectionTerminal.
+ * Open a preset as a terminal in a focused pane: one built on a host where the
+ * hosts' sessions go (the hosts area), a local one in the current space. Same
+ * targets as openConnectionTerminal and openLocalTerminal.
  */
 export async function openPresetTerminal(preset: Preset) {
-  const wsState = useWorkspacesStore.getState();
-  let ws = wsState.workspaces.find((w) => w.id === wsState.activeId);
-  if (!ws) {
-    ws =
-      wsState.workspaces.find((w) => w.name === "Terminals") ??
-      (await wsState.save({
-        id: "",
-        name: "Terminals",
-        description: "Standalone terminals",
-        tags: [],
-        icon: "terminal",
-        layout: null,
-        createdAt: "",
-        updatedAt: "",
-      }));
-  }
+  const ws = preset.connectionId ? await hostsArea() : await targetSpace();
   await terminalFromPreset(preset, ws.id);
-  wsState.open(ws.id);
+  useWorkspacesStore.getState().open(ws.id);
 }

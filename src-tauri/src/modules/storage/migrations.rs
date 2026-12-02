@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS workspaces (
   icon TEXT NOT NULL DEFAULT 'layout',
   tags TEXT NOT NULL DEFAULT '[]',
   layout TEXT NOT NULL DEFAULT '{}',
+  kind TEXT NOT NULL DEFAULT 'space',
+  folder TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -139,6 +141,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "add snippets.targets",
         run: add_snippet_targets,
     },
+    Migration {
+        version: 4,
+        name: "add workspaces.kind and workspaces.folder",
+        run: add_workspace_kind_and_folder,
+    },
 ];
 
 /// v1: hosts reached through another saved host (`ssh -J`). The reference
@@ -170,6 +177,19 @@ fn add_forwards(tx: &Transaction) -> rusqlite::Result<()> {
 fn add_snippet_targets(tx: &Transaction) -> rusqlite::Result<()> {
     if !has_column(tx, "snippets", "targets")? {
         tx.execute_batch("ALTER TABLE snippets ADD COLUMN targets TEXT NOT NULL DEFAULT '[]'")?;
+    }
+    Ok(())
+}
+
+/// v4: workspaces become spaces (projects, with a folder) plus one hosts
+/// area. Every existing workspace stays what it was to the user, so it is a
+/// space; the hosts area is created the first time a host is opened.
+fn add_workspace_kind_and_folder(tx: &Transaction) -> rusqlite::Result<()> {
+    if !has_column(tx, "workspaces", "kind")? {
+        tx.execute_batch("ALTER TABLE workspaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'space'")?;
+    }
+    if !has_column(tx, "workspaces", "folder")? {
+        tx.execute_batch("ALTER TABLE workspaces ADD COLUMN folder TEXT NOT NULL DEFAULT ''")?;
     }
     Ok(())
 }
@@ -697,5 +717,21 @@ mod tests {
             .query_row("SELECT targets FROM snippets WHERE id = 's1'", [], |r| r.get(0))
             .unwrap();
         assert_eq!(targets, "[]");
+    }
+
+    /// v4: workspaces from before it are spaces with no folder, rows kept.
+    #[test]
+    fn existing_workspaces_become_spaces() {
+        let dir = TempDir::new();
+        let spy = SpyBackup::new(&dir.0);
+        let mut conn = open(&dir.db());
+        seed_baseline(&conn);
+        apply(&mut conn, &spy.f()).unwrap();
+
+        let w = conn
+            .query_row("SELECT * FROM workspaces WHERE id='w1'", [], super::super::row_to_workspace)
+            .unwrap();
+        assert_eq!(w.kind, "space");
+        assert_eq!(w.folder, "");
     }
 }

@@ -2,10 +2,26 @@ import { create } from "zustand";
 import { ipc } from "../lib/ipc";
 import type { Workspace } from "../lib/types";
 
+/** Which half of the app is in front; see `isSpace` in lib/spaces. */
+export type AppMode = "spaces" | "hosts";
+
+const modeOf = (w: Workspace | undefined): AppMode =>
+  w?.kind === "hosts" ? "hosts" : "spaces";
+
 interface WorkspacesState {
   workspaces: Workspace[];
   openIds: string[];
   activeId: string | null;
+  /**
+   * Follows the active workspace's kind, so reaching a host's tab from
+   * anywhere (the palette, a snippet run) lands in hosts mode, and opening a
+   * space lands in spaces mode. Set directly only by the switch, and then with
+   * no workspace in front when that side has none to show.
+   */
+  mode: AppMode;
+  /** The space to go back to when leaving hosts mode. */
+  lastSpaceId: string | null;
+  setMode: (mode: AppMode) => void;
   search: string;
   load: () => Promise<void>;
   restoreSession: () => Promise<void>;
@@ -29,6 +45,8 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => ({
   workspaces: [],
   openIds: [],
   activeId: null,
+  mode: "spaces",
+  lastSpaceId: null,
   search: "",
 
   load: async () => {
@@ -38,26 +56,59 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => ({
   restoreSession: async () => {
     // Only the active workspace is restored — the sidebar is the switcher.
     const activeId = await ipc.stateGet<string>("active_workspace");
-    const exists = activeId && get().workspaces.some((w) => w.id === activeId);
+    const restored = activeId ? get().workspaces.find((w) => w.id === activeId) : undefined;
+    const mode = modeOf(restored);
     set({
-      openIds: exists ? [activeId] : [],
-      activeId: exists ? activeId : null,
+      openIds: restored ? [restored.id] : [],
+      activeId: restored ? restored.id : null,
+      mode,
+      lastSpaceId: restored && mode === "spaces" ? restored.id : null,
     });
   },
 
   open: (id) => {
-    const { openIds } = get();
+    const { openIds, workspaces, lastSpaceId } = get();
     const next = openIds.includes(id) ? openIds : [...openIds, id];
-    set({ openIds: next, activeId: id });
+    const mode = modeOf(workspaces.find((w) => w.id === id));
+    set({
+      openIds: next,
+      activeId: id,
+      mode,
+      lastSpaceId: mode === "spaces" ? id : lastSpaceId,
+    });
     persistSession(next, id);
   },
 
   close: (id) => {
-    const { openIds, activeId } = get();
+    const { openIds, activeId, workspaces, lastSpaceId } = get();
     const next = openIds.filter((x) => x !== id);
-    const nextActive = activeId === id ? next[next.length - 1] ?? null : activeId;
-    set({ openIds: next, activeId: nextActive });
+    // The next one in front is of the same kind: closing a space must not
+    // drop the user into the hosts area, which is the other half of the app.
+    const kind = modeOf(workspaces.find((w) => w.id === id));
+    const sameKind = next.filter((x) => modeOf(workspaces.find((w) => w.id === x)) === kind);
+    const nextActive = activeId === id ? sameKind[sameKind.length - 1] ?? null : activeId;
+    set({
+      openIds: next,
+      activeId: nextActive,
+      lastSpaceId: lastSpaceId === id ? (kind === "spaces" ? nextActive : null) : lastSpaceId,
+    });
     persistSession(next, nextActive);
+  },
+
+  setMode: (mode) => {
+    const { workspaces, lastSpaceId } = get();
+    if (mode === get().mode) return;
+    const target =
+      mode === "hosts"
+        ? workspaces.find((w) => w.kind === "hosts")
+        : workspaces.find((w) => w.id === lastSpaceId && w.kind !== "hosts");
+    if (target) {
+      get().open(target.id);
+      return;
+    }
+    // Nothing to show on that side yet: its home view stands in.
+    set({ mode, activeId: null });
+    persistSession(get().openIds, null);
   },
 
   setActive: (id) => {

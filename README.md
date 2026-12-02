@@ -1,8 +1,16 @@
 # Kelyfos
 
-A local-first SSH and terminal workspace manager for macOS and Windows. Saved SSH
-connections, persistent workspaces, drag-and-drop terminal layouts, and startup
-automation. No cloud, no accounts, no telemetry.
+A local-first home for your projects and the agents working in them, with an
+SSH client beside it, for macOS and Windows. No cloud, no accounts, no
+telemetry.
+
+- **Spaces** (the main view): one per project folder, with its own tabs and
+  drag-and-drop layouts. The sidebar shows each space's git branch, and every
+  Claude Code session grouped by whether it is working, waiting for you, or
+  idle.
+- **Hosts mode** (the switch at the top of the sidebar): saved SSH hosts,
+  snippets and presets, with their sessions in an area of their own, apart
+  from the projects.
 
 Built with **Tauri 2 + Rust**, **React + TypeScript + Zustand**, **xterm.js**,
 **FlexLayout**, and **SQLite**.
@@ -233,8 +241,9 @@ releases go through CI.
 
 ## Status
 
-Implemented: hosts with jump hosts and port forwarding, snippets, workspaces,
-multi-pane terminal layouts, variables (global → workspace → terminal), startup
+Implemented: spaces with project folders and an agents list, hosts with jump
+hosts and port forwarding, snippets that run on target hosts, multi-pane
+terminal layouts, variables (global → space → terminal), startup
 tasks, import/export, themes, session restoration, shell integration, and
 Claude Code awareness. What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 

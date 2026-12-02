@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { forwardLabel, groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { ipc } from "../../lib/ipc";
-import { goToConnection, openLocalTerminal } from "../../lib/openConnection";
+import { goToConnection } from "../../lib/openConnection";
 import { tagColor } from "../../lib/tags";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
@@ -15,8 +15,9 @@ interface Props {
 }
 
 /**
- * What the main area shows while nothing is open: the hosts, one click from a
- * session, and the two other ways in. It replaces a "No workspace open"
+ * What the main area shows in hosts mode while the hosts area is not open: the
+ * hosts, one click from a session, and the ways to add one. Local shells
+ * belong to spaces, whose home is SpacesHome. It replaces a "No workspace open"
  * message, which pointed a first-time user at the one concept they had least
  * reason to know about.
  *
@@ -84,19 +85,12 @@ export function HomeView({ onOpenQuickSearch }: Props) {
               <strong>＋ New host</strong>
               <span>An address and a username are enough.</span>
             </button>
-            <button className="home-choice" onClick={() => openLocalTerminal()}>
-              <strong>Local terminal</strong>
-              <span>Your default shell, in a new tab.</span>
-            </button>
           </div>
         ) : (
           <>
             <div className="home-actions">
               <button className="btn primary" onClick={() => setCreating(true)}>
                 ＋ New host
-              </button>
-              <button className="btn" onClick={() => openLocalTerminal()}>
-                Local terminal
               </button>
               <button className="btn" onClick={() => setImporting(true)}>
                 Import ~/.ssh/config
