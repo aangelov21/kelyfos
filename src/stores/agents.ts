@@ -9,6 +9,9 @@ interface AgentsState {
   /** Agent state keyed by terminal id; absent means no agent seen there. */
   byTerminal: Record<string, AgentSnapshot>;
   byTerminalHeuristic: Record<string, Heuristic>;
+  /** Each terminal's latest title. Claude Code names the task it is on there,
+   *  which is what the sidebar's agent rows are called. */
+  titles: Record<string, string>;
   /** Runs that ended while the user was looking somewhere else. */
   finished: FinishedMap;
   /** Whether Claude Code exists on this machine, checked once at boot. */
@@ -38,6 +41,7 @@ const CLAUDE_TITLE = /claude/i;
 export const useAgentsStore = create<AgentsState>((set, get) => ({
   byTerminal: {},
   byTerminalHeuristic: {},
+  titles: {},
   finished: {},
   installed: false,
 
@@ -85,6 +89,9 @@ export const useAgentsStore = create<AgentsState>((set, get) => ({
   },
 
   setTitleHint: (terminalId, title) => {
+    if (get().titles[terminalId] !== title) {
+      set({ titles: { ...get().titles, [terminalId]: title } });
+    }
     const present = CLAUDE_TITLE.test(title);
     const current = get().byTerminalHeuristic[terminalId];
     if ((current?.present ?? false) === present) return;

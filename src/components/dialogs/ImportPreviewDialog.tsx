@@ -33,7 +33,7 @@ export function ImportPreviewDialog({ preview, onConfirm, onClose }: Props) {
   };
 
   const counts = [
-    preview.workspaces && `${preview.workspaces} workspace${preview.workspaces === 1 ? "" : "s"}`,
+    preview.workspaces && `${preview.workspaces} space${preview.workspaces === 1 ? "" : "s"}`,
     preview.presets && `${preview.presets} preset${preview.presets === 1 ? "" : "s"}`,
     preview.variables && `${preview.variables} global variable${preview.variables === 1 ? "" : "s"}`,
     preview.snippets && `${preview.snippets} snippet${preview.snippets === 1 ? "" : "s"}`,

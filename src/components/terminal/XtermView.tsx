@@ -17,6 +17,7 @@ import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { takeRunOnce, useTerminalsStore } from "../../stores/terminals";
+import { useWorkspacesStore } from "../../stores/workspaces";
 import type { TerminalStatus } from "../../lib/types";
 
 /**
@@ -199,8 +200,14 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     const chosenShell =
       shell || useSettingsStore.getState().terminal.shell || null;
     // Set when this terminal was opened from another one, to start in the same
-    // directory; otherwise the backend uses the home directory.
-    const cwd = useTerminalsStore.getState().cwds[terminalId] ?? null;
+    // directory; otherwise a local terminal starts in its space's folder, and
+    // with neither the backend uses the home directory (it also falls back to
+    // home when the folder is gone). An ssh session's directory is the
+    // server's, so a connection gets none.
+    const spaceFolder = connectionId
+      ? ""
+      : useWorkspacesStore.getState().workspaces.find((w) => w.id === workspaceId)?.folder ?? "";
+    const cwd = useTerminalsStore.getState().cwds[terminalId] ?? (spaceFolder || null);
 
     // A channel of its own per session, created before the call so not even
     // the shell's first bytes can arrive with nobody listening. The counters

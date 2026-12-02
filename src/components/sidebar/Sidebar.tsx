@@ -12,6 +12,11 @@ import { tagColor } from "../../lib/tags";
 import { noAutoAssist } from "../../lib/inputProps";
 import type { Connection, Preset, Snippet, Workspace } from "../../lib/types";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
+import { aggregateStatus } from "../../lib/agentStatus";
+import { pickFolderAsSpace } from "../../lib/newSpace";
+import { agentRows, isSpace, spaceColor, type AgentGroup, type AgentRow } from "../../lib/spaces";
+import { useBranches } from "../../lib/useBranches";
+import { getWorkspace, whenWorkspaceReady } from "../../lib/workspaceHandles";
 import { useSnippetsStore } from "../../stores/snippets";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
@@ -92,6 +97,44 @@ function ImportIcon() {
   );
 }
 
+/** A folder: open a project folder as a space. */
+function FolderIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    </svg>
+  );
+}
+
+/** A spark: the agents at work in the spaces. */
+function AgentsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5" />
+    </svg>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a1.9 1.9 0 1 1-2.7 2.7l-.05-.06a1.6 1.6 0 0 0-1.78-.32 1.6 1.6 0 0 0-.97 1.47V21a1.9 1.9 0 0 1-3.8 0v-.1a1.6 1.6 0 0 0-1.04-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a1.9 1.9 0 1 1-2.7-2.7l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.98H3a1.9 1.9 0 0 1 0-3.8h.1a1.6 1.6 0 0 0 1.46-1.03 1.6 1.6 0 0 0-.32-1.78l-.06-.05a1.9 1.9 0 1 1 2.7-2.7l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a1.9 1.9 0 1 1 3.8 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.78-.32l.05-.06a1.9 1.9 0 1 1 2.7 2.7l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a1.9 1.9 0 0 1 0 3.8h-.1a1.6 1.6 0 0 0-1.47.97Z" />
+    </svg>
+  );
+}
+
+/** Waiting first: it is the one group that stays stuck until somebody acts. */
+const AGENT_GROUPS: { group: AgentGroup; label: string }[] = [
+  { group: "waiting", label: "Waiting for you" },
+  { group: "working", label: "Working" },
+  { group: "idle", label: "Idle" },
+];
+
+/** Statuses worth a dot on the other mode's switch: something over there is
+ *  waiting to be looked at. */
+const NOTICE: string[] = ["ai_waiting", "ai_done", "error"];
+
 /** Points the way the panel would move, so it reads as its own action. */
 function ChevronIcon({ dir }: { dir: "left" | "right" }) {
   return (
@@ -135,10 +178,23 @@ interface Menu {
 
 interface Props {
   onOpenQuickSearch: () => void;
+  onOpenSettings: () => void;
 }
 
-export function Sidebar({ onOpenQuickSearch }: Props) {
+/** Bring a terminal forward wherever it is: its workspace, then its tab. */
+function goToTerminal(row: Pick<AgentRow, "workspaceId" | "terminalId">) {
+  useWorkspacesStore.getState().open(row.workspaceId);
+  const handle = getWorkspace(row.workspaceId);
+  if (handle) handle.focusTerminal(row.terminalId);
+  else whenWorkspaceReady(row.workspaceId, (h) => h.focusTerminal(row.terminalId));
+}
+
+export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const mode = useWorkspacesStore((s) => s.mode);
+  const setMode = useWorkspacesStore((s) => s.setMode);
+  const titles = useAgentsStore((s) => s.titles);
+  const claudeInstalled = useAgentsStore((s) => s.installed);
   const wsSearch = useWorkspacesStore((s) => s.search);
   const setWsSearch = useWorkspacesStore((s) => s.setSearch);
   const openWorkspace = useWorkspacesStore((s) => s.open);
@@ -209,13 +265,26 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
     // would hide workspaces with nothing on screen explaining why.
     const q = collapsed ? "" : wsSearch.toLowerCase();
     return workspaces
+      .filter(isSpace)
       .filter(
         (w) =>
           w.name.toLowerCase().includes(q) ||
+          w.folder.toLowerCase().includes(q) ||
           w.tags.some((t) => t.toLowerCase().includes(q))
       )
       .sort(byName);
   }, [workspaces, wsSearch, collapsed]);
+
+  const branches = useBranches(filteredWorkspaces);
+
+  // Claude, wherever it runs: the spaces' terminals and the hosts area's.
+  const agentList = useMemo(
+    () =>
+      agentRows(workspaces, openIds, byWorkspace, statuses, { agents, heuristics, finished, activity }, titles),
+    [workspaces, openIds, byWorkspace, statuses, agents, heuristics, finished, activity, titles]
+  );
+
+  const hostsAreaWs = workspaces.find((w) => w.kind === "hosts");
 
   const filteredConnections = useMemo(() => {
     const q = wsSearch.toLowerCase();
@@ -303,7 +372,7 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
     const json = await ipc.workspaceExport(w.id);
     const path = await saveFileDialog({
       defaultPath: `${w.name.toLowerCase().replace(/\s+/g, "-")}.workspace.json`,
-      filters: [{ name: "Workspace", extensions: ["json"] }],
+      filters: [{ name: "Space", extensions: ["json"] }],
     });
     if (path) await writeTextFile(path, json);
   };
@@ -324,8 +393,8 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
           danger: true,
           onClick: () =>
             setConfirming({
-              title: "Delete workspace",
-              message: `Delete workspace "${w.name}"?`,
+              title: "Delete space",
+              message: `Delete space "${w.name}"?`,
               detail: byWorkspace[w.id]?.length
                 ? `Its ${byWorkspace[w.id].length} terminal(s) and its variables are deleted too.`
                 : "Its variables are deleted too.",
@@ -463,6 +532,162 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
 
   const toggleCollapsed = () => setUi({ sidebarCollapsed: !collapsed });
 
+  // A dot on the switch for the side that is not in front, when something
+  // there wants looking at: an agent waiting or finished, or an error. Without
+  // it, Claude asking a question in a space goes unseen from hosts mode.
+  const noticeOf = (ids: string[]) => {
+    const status = aggregateStatus(
+      ids.map((id) =>
+        workspaceStatus(byWorkspace[id], statuses, { agents, heuristics, finished, activity })
+      )
+    );
+    return NOTICE.includes(status) ? status : null;
+  };
+  const spacesNotice = noticeOf(openIds.filter((id) => id !== hostsAreaWs?.id));
+  const hostsNotice =
+    hostsAreaWs && openIds.includes(hostsAreaWs.id) ? noticeOf([hostsAreaWs.id]) : null;
+
+  const agentQuery = wsSearch.toLowerCase();
+  const shownAgents = agentQuery
+    ? agentList.filter(
+        (r) =>
+          r.title.toLowerCase().includes(agentQuery) || r.place.toLowerCase().includes(agentQuery)
+      )
+    : agentList;
+
+  const openFolder = () => {
+    pickFolderAsSpace().catch(() => {});
+  };
+
+  // Spaces mode: the projects, then whatever Claude is doing in them. The
+  // agents section exists only where Claude does: a machine that has never
+  // heard of it sees spaces and nothing else.
+  const spacesContent = (
+    <>
+      <div className="sidebar-section-title">
+        <span className="section-label">
+          <WorkspacesIcon />
+          Spaces
+        </span>
+        <span className="section-actions">
+          <button title="Open a folder as a space" onClick={openFolder}>
+            <FolderIcon />
+          </button>
+          <button title="New space" onClick={() => setCreatingWorkspace(true)}>＋</button>
+        </span>
+      </div>
+      {filteredWorkspaces.map((w) => {
+        const count = byWorkspace[w.id]?.length ?? 0;
+        return (
+          <div
+            key={w.id}
+            className={`sidebar-item space-item${w.id === activeId ? " active" : ""}`}
+            onClick={() => openWorkspace(w.id)}
+            onContextMenu={(e) => workspaceMenu(e, w)}
+            title={[
+              w.name,
+              w.folder,
+              branches[w.id] ? `On ${branches[w.id]}` : "",
+              w.tags.join(", "),
+            ]
+              .filter(Boolean)
+              .join("\n")}
+          >
+            <span
+              className="host-avatar"
+              style={{ "--host-color": spaceColor(w, tagColors) } as React.CSSProperties}
+            >
+              {w.name.trim().charAt(0).toUpperCase() || "?"}
+            </span>
+            <span className="item-name">{w.name}</span>
+            {branches[w.id] && <span className="space-branch">{branches[w.id]}</span>}
+            {/* Only a space with terminals open has a state worth a dot. */}
+            {count > 0 && <span className={`status-dot ${workspaceDot(w)}`} />}
+          </div>
+        );
+      })}
+      {filteredWorkspaces.length === 0 &&
+        (wsSearch ? (
+          <div className="sidebar-item sidebar-empty">No matching spaces</div>
+        ) : (
+          <button className="sidebar-cta" onClick={openFolder}>
+            ＋ Open a project folder
+          </button>
+        ))}
+
+      {(claudeInstalled || agentList.length > 0) && (
+        <>
+          <div className="sidebar-section-title">
+            <span className="section-label">
+              <AgentsIcon />
+              Agents
+            </span>
+          </div>
+          {shownAgents.length === 0 && (
+            <div className="sidebar-item sidebar-empty">
+              {agentQuery ? "No matching agents" : "Claude sessions in open spaces show here."}
+            </div>
+          )}
+          {AGENT_GROUPS.map(({ group, label }) => {
+            const list = shownAgents.filter((r) => r.group === group);
+            if (!list.length) return null;
+            return (
+              <div key={group}>
+                <div className="agent-group">
+                  {label}
+                  <span>{list.length}</span>
+                </div>
+                {list.map((r) => (
+                  <div
+                    key={r.terminalId}
+                    className="sidebar-item agent-item"
+                    onClick={() => goToTerminal(r)}
+                    title={[r.tooltip, `${r.title}\n${r.place}`].filter(Boolean).join("\n")}
+                  >
+                    <span className={`status-dot ${r.status}`} />
+                    <span className="host-text">
+                      <span className="item-name">{r.title}</span>
+                      <span className="host-address">{r.place}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </>
+  );
+
+  // The switch between the two halves. Each side remembers what it had in
+  // front (see `setMode`), and sessions on the other side keep running.
+  const modeSwitch = (
+    <div className="mode-switch" role="tablist" aria-label="Mode">
+      <button
+        role="tab"
+        aria-selected={mode === "spaces"}
+        className={mode === "spaces" ? "active" : ""}
+        onClick={() => setMode("spaces")}
+        title="Spaces: your projects and their agents"
+      >
+        <WorkspacesIcon />
+        <span className="mode-label">Spaces</span>
+        {mode !== "spaces" && spacesNotice && <span className={`status-dot ${spacesNotice}`} />}
+      </button>
+      <button
+        role="tab"
+        aria-selected={mode === "hosts"}
+        className={mode === "hosts" ? "active" : ""}
+        onClick={() => setMode("hosts")}
+        title="Hosts: SSH hosts, snippets and presets"
+      >
+        <ConnectionsIcon />
+        <span className="mode-label">Hosts</span>
+        {mode !== "hosts" && hostsNotice && <span className={`status-dot ${hostsNotice}`} />}
+      </button>
+    </div>
+  );
+
   // Menus and dialogs belong to both layouts: the rail keeps the workspace
   // context menu, so it needs the same editors behind it.
   const overlays = (
@@ -523,9 +748,34 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
         >
           <SearchIcon />
         </button>
+        {modeSwitch}
         <div className="rail-divider" />
 
         <ScrollArea className="rail-content">
+          {mode === "hosts" ? (
+            filteredConnections.map((c) => (
+              <button
+                key={c.id}
+                className="rail-btn rail-host"
+                title={`${c.name}\n${hostLine(c, connections)}`}
+                onClick={() => goToConnection(c)}
+                onContextMenu={(e) => connectionMenu(e, c)}
+              >
+                <span
+                  className={`host-avatar${c.tags.length ? "" : " untagged"}`}
+                  style={
+                    c.tags.length
+                      ? ({ "--host-color": tagColor(c.tags[0], tagColors) } as React.CSSProperties)
+                      : undefined
+                  }
+                >
+                  {hostInitial(c.name)}
+                </span>
+                {openHosts[c.id] && <span className={`status-dot ${openHosts[c.id].status}`} />}
+              </button>
+            ))
+          ) : (
+          <>
           {filteredWorkspaces.map((w) => (
             <div
               key={w.id}
@@ -550,13 +800,18 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
           ))}
           <button
             className="rail-btn rail-add"
-            title="New workspace"
-            onClick={() => setCreatingWorkspace(true)}
+            title="Open a folder as a space"
+            onClick={openFolder}
           >
             ＋
           </button>
+          </>
+          )}
         </ScrollArea>
 
+        <button className="rail-btn" title="Settings" onClick={onOpenSettings}>
+          <GearIcon />
+        </button>
         <button
           className="rail-btn rail-toggle"
           title="Expand sidebar"
@@ -572,11 +827,12 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
 
   return (
     <div className="sidebar">
+      {modeSwitch}
       <div className="sidebar-search">
         <SearchIcon />
         <input
           {...noAutoAssist}
-          placeholder="Search…"
+          placeholder={mode === "spaces" ? "Search spaces…" : "Search hosts…"}
           value={wsSearch}
           onChange={(e) => setWsSearch(e.target.value)}
         />
@@ -592,8 +848,13 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
       </div>
 
       <ScrollArea className="sidebar-content">
-        {/* Hosts first: reaching a server is what the app is opened for, and
-            workspaces and presets are ways of arranging that afterwards. */}
+        {mode === "spaces" ? (
+          spacesContent
+        ) : (
+        <>
+        {/* Hosts mode: the ssh side. Hosts first, since reaching a server is
+            what this side is for; snippets and presets are ways of working
+            with them afterwards. */}
         <div className="sidebar-section-title">
           <span className="section-label">
             <ConnectionsIcon />
@@ -697,50 +958,6 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
 
         <div className="sidebar-section-title">
           <span className="section-label">
-            <WorkspacesIcon />
-            Workspaces
-          </span>
-          <button title="New workspace" onClick={() => setCreatingWorkspace(true)}>＋</button>
-        </div>
-        {filteredWorkspaces.map((w) => (
-          <div
-            key={w.id}
-            className={`sidebar-item${w.id === activeId ? " active" : ""}${
-              w.tags.length ? " has-tags" : ""
-            }`}
-            onClick={() => openWorkspace(w.id)}
-            onContextMenu={(e) => workspaceMenu(e, w)}
-            title={w.tags.length ? `${w.name}\n${w.tags.join(", ")}` : w.name}
-          >
-            {/* Same two-line shape as presets and connections: chips get their
-                own line so they never squeeze the name's ellipsis — or, here,
-                push the count pill out of the row. */}
-            <span className="item-main">
-              <span className={`status-dot ${workspaceDot(w)}`} />
-              <span className="item-name">{w.name}</span>
-              {/* Only workspaces that hold terminals get the badge — an empty
-                  pill would read as a count of zero that is worth looking at. */}
-              {byWorkspace[w.id]?.length ? (
-                <span className="item-sub">{byWorkspace[w.id].length}</span>
-              ) : null}
-            </span>
-            {w.tags.length > 0 && (
-              <span className="item-tags">
-                {w.tags.map((t) => (
-                  <TagChip key={t} tag={t} />
-                ))}
-              </span>
-            )}
-          </div>
-        ))}
-        {/* An empty section is just its heading and ＋. A "No workspaces" row
-            under it only repeated that, three times over on a first launch. */}
-        {filteredWorkspaces.length === 0 && wsSearch && (
-          <div className="sidebar-item sidebar-empty">No matching workspaces</div>
-        )}
-
-        <div className="sidebar-section-title">
-          <span className="section-label">
             <SnippetsIcon />
             Snippets
           </span>
@@ -831,9 +1048,17 @@ export function Sidebar({ onOpenQuickSearch }: Props) {
         {filteredPresets.length === 0 && wsSearch && (
           <div className="sidebar-item sidebar-empty">No matching presets</div>
         )}
+        </>
+        )}
       </ScrollArea>
 
+      {/* Settings where production apps keep them, bottom left: the gear in
+          the title bar read as decoration and was easy to miss. */}
       <div className="sidebar-footer">
+        <button className="sidebar-settings" onClick={onOpenSettings}>
+          <GearIcon />
+          Settings
+        </button>
         <button
           className="rail-btn rail-toggle"
           title="Collapse sidebar"

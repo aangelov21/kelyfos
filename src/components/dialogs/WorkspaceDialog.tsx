@@ -1,21 +1,38 @@
 import { useState } from "react";
 import type { Workspace } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
+import { pickFolder } from "../../lib/newSpace";
+import { folderName } from "../../lib/spaces";
 import { useWorkspacesStore } from "../../stores/workspaces";
 import { Modal } from "../common/Modal";
 import { TagsField } from "../common/TagsField";
 import { VariablesEditor } from "./VariablesEditor";
 
 interface Props {
-  workspace: Workspace | null; // null = create new
+  workspace: Workspace | null; // null = create a new space
   onClose: () => void;
 }
 
+/**
+ * A space: a project's folder, its name, and its tags and variables. Also
+ * edits the hosts area, which has no folder (its sessions are ssh, and an ssh
+ * session's directory is the server's business).
+ */
 export function WorkspaceDialog({ workspace, onClose }: Props) {
   const save = useWorkspacesStore((s) => s.save);
   const open = useWorkspacesStore((s) => s.open);
   const [name, setName] = useState(workspace?.name ?? "");
+  const [folder, setFolder] = useState(workspace?.folder ?? "");
   const [tags, setTags] = useState<string[]>(workspace?.tags ?? []);
+  const hostsArea = workspace?.kind === "hosts";
+
+  const browse = async () => {
+    const picked = await pickFolder();
+    if (!picked) return;
+    setFolder(picked);
+    // Named after the folder unless the user has already named it.
+    if (!name.trim()) setName(folderName(picked));
+  };
 
   const submit = async () => {
     if (!name.trim()) return;
@@ -26,6 +43,8 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
       tags,
       icon: workspace?.icon ?? "layout",
       layout: workspace?.layout ?? null,
+      kind: workspace?.kind ?? "space",
+      folder: hostsArea ? "" : folder.trim(),
       createdAt: workspace?.createdAt ?? "",
       updatedAt: workspace?.updatedAt ?? "",
     });
@@ -35,7 +54,7 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
 
   return (
     <Modal
-      title={workspace ? "Edit workspace" : "New workspace"}
+      title={hostsArea ? "Edit hosts area" : workspace ? "Edit space" : "New space"}
       onClose={onClose}
       width={500}
       footer={
@@ -47,9 +66,37 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
         </>
       }
     >
+      {!hostsArea && (
+        <div className="form-row">
+          <label htmlFor="space-folder">Folder</label>
+          <div className="form-inline">
+            <input
+              {...noAutoAssist}
+              id="space-folder"
+              value={folder}
+              placeholder="Optional: the project this space is for"
+              onChange={(e) => setFolder(e.target.value)}
+              style={{ flex: 1 }}
+            />
+            <button className="btn" onClick={browse}>
+              Browse…
+            </button>
+          </div>
+          <span className="hint">
+            Local terminals in this space start here, and its git branch is shown
+            next to it.
+          </span>
+        </div>
+      )}
       <div className="form-row">
-        <label>Name *</label>
-        <input {...noAutoAssist} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <label htmlFor="space-name">Name *</label>
+        <input
+          {...noAutoAssist}
+          id="space-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus={!!workspace}
+        />
       </div>
       <div className="form-row">
         <label>Tags</label>
@@ -62,7 +109,7 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
       </div>
       {workspace && (
         <div className="form-row">
-          <label>Workspace variables</label>
+          <label>{hostsArea ? "Variables" : "Space variables"}</label>
           <VariablesEditor scope="workspace" ownerId={workspace.id} />
         </div>
       )}
