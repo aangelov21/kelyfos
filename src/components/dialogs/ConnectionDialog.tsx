@@ -5,6 +5,7 @@ import { forwardLabel, hostAddress } from "../../lib/hosts";
 import type { Connection, ForwardKind, PortForward } from "../../lib/types";
 import { noAutoAssist } from "../../lib/inputProps";
 import { openConnectionTerminal } from "../../lib/openConnection";
+import { connectWithNewKey } from "../../lib/firstConnection";
 import { emptyConnection, useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { Modal } from "../common/Modal";
@@ -97,6 +98,9 @@ export function ConnectionDialog({ connection, onClose }: Props) {
     patch({ host, ...(username ? { username } : {}), ...(port ? { port } : {}) });
   };
 
+  // "Make a key for me": not stored on the host, only a way to get to a key.
+  const [makeKey, setMakeKey] = useState(false);
+
   const submit = async (connect: boolean) => {
     // The field may still hold "user@host" if Enter or a button was reached
     // without leaving it, so the split happens here as well.
@@ -117,6 +121,11 @@ export function ConnectionDialog({ connection, onClose }: Props) {
       return;
     }
     try {
+      if (makeKey) {
+        await connectWithNewKey(next, save);
+        onClose();
+        return;
+      }
       const saved = await save(next);
       onClose();
       if (connect) openConnectionTerminal(saved);
@@ -138,9 +147,9 @@ export function ConnectionDialog({ connection, onClose }: Props) {
       footer={
         <>
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn" onClick={() => submit(false)}>Save</button>
+          {!makeKey && <button className="btn" onClick={() => submit(false)}>Save</button>}
           <button className="btn primary" onClick={() => submit(true)}>
-            Save and connect
+            {makeKey ? "Make the key and connect" : "Save and connect"}
           </button>
         </>
       }
@@ -217,21 +226,38 @@ export function ConnectionDialog({ connection, onClose }: Props) {
           <label className="form-inline">
             <input
               type="radio"
-              checked={c.authMethod === "password"}
-              onChange={() => patch({ authMethod: "password" })}
+              checked={c.authMethod === "password" && !makeKey}
+              onChange={() => {
+                setMakeKey(false);
+                patch({ authMethod: "password" });
+              }}
             />
             Automatic
           </label>
           <label className="form-inline">
             <input
               type="radio"
-              checked={c.authMethod === "key"}
-              onChange={() => patch({ authMethod: "key" })}
+              checked={c.authMethod === "key" && !makeKey}
+              onChange={() => {
+                setMakeKey(false);
+                patch({ authMethod: "key" });
+              }}
             />
             Key file
           </label>
+          <label className="form-inline">
+            <input type="radio" checked={makeKey} onChange={() => setMakeKey(true)} />
+            Make a key for me
+          </label>
         </div>
-        {c.authMethod === "password" ? (
+        {makeKey ? (
+          <span className="hint">
+            Kelyfos makes a new key in ~/.ssh and connects. Type your password
+            once, in that first session; the key is then added to the server and
+            it will not ask again. The key has no passphrase, so keep your
+            computer account locked.
+          </span>
+        ) : c.authMethod === "password" ? (
           <span className="hint">
             ssh-agent, ~/.ssh/config or a password prompt in the terminal, as
             plain ssh would.
