@@ -92,6 +92,27 @@ export interface TerminalDef {
  * then on — editing a preset never changes terminals already open.
  */
 /** A saved command (see models.rs Snippet). Pasted on request, run only when asked. */
+/** One changed path in a space's repository (git status --porcelain). */
+export interface GitChange {
+  path: string;
+  /** Staged status letter, " " for none, "?" for untracked. */
+  index: string;
+  /** Working-tree status letter. */
+  worktree: string;
+}
+
+export interface GitStatus {
+  /** null when the folder is not a git repository. */
+  branch: string | null;
+  changes: GitChange[];
+  truncated: boolean;
+}
+
+export interface DirEntry {
+  name: string;
+  isDir: boolean;
+}
+
 /** Agents working on one task together; see Team in models.rs. */
 export interface Team {
   id: string;

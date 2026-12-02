@@ -309,6 +309,8 @@ export interface UiSettings {
   /** Agents kept at the top of theirs, by terminal id: an agent is a Claude
    *  session in a terminal, and the terminal is what outlives one session. */
   pinnedAgents?: string[];
+  /** The panel beside a space's terminals, if one is open. */
+  spacePanel?: "changes" | "files" | null;
 }
 
 export const defaultUiSettings: UiSettings = {

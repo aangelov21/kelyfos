@@ -10,6 +10,8 @@ import type {
   SessionStats,
   Snippet,
   Team,
+  GitStatus,
+  DirEntry,
   SshConfigScan,
   TerminalDef,
   Variable,
@@ -53,6 +55,14 @@ export const ipc = {
   snippetsList: () => invoke<Snippet[]>("snippets_list"),
   snippetsSave: (snippet: Snippet) => invoke<Snippet>("snippets_save", { snippet }),
   snippetsDelete: (id: string) => invoke<void>("snippets_delete", { id }),
+
+  // A space's folder, always by space id: the backend resolves every path
+  // inside that folder and refuses anything that climbs out.
+  spaceGitStatus: (spaceId: string) => invoke<GitStatus>("space_git_status", { spaceId }),
+  spaceGitDiff: (spaceId: string, path: string, staged: boolean) =>
+    invoke<string>("space_git_diff", { spaceId, path, staged }),
+  spaceListDir: (spaceId: string, rel: string) => invoke<DirEntry[]>("space_list_dir", { spaceId, rel }),
+  spaceOpenFile: (spaceId: string, rel: string) => invoke<void>("space_open_file", { spaceId, rel }),
 
   teamsList: () => invoke<Team[]>("teams_list"),
   teamsSave: (team: Team) => invoke<Team>("teams_save", { team }),

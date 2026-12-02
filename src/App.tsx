@@ -7,6 +7,7 @@ import { Sidebar } from "./components/sidebar/Sidebar";
 import { TitleBar } from "./components/layout/TitleBar";
 import { HomeView } from "./components/layout/HomeView";
 import { SpacesHome } from "./components/layout/SpacesHome";
+import { SpacePanel } from "./components/layout/SpacePanel";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
@@ -115,6 +116,12 @@ function App() {
   const openIds = useWorkspacesStore((s) => s.openIds);
   const activeId = useWorkspacesStore((s) => s.activeId);
   const mode = useWorkspacesStore((s) => s.mode);
+  const spacePanel = useSettingsStore((s) => s.ui.spacePanel ?? null);
+  const setUi = useSettingsStore((s) => s.setUi);
+  // The panel belongs to a space with a folder; the hosts area has none.
+  const activeSpace = workspaces.find(
+    (w) => w.id === activeId && w.kind !== "hosts" && w.folder
+  );
 
   useTerminalZoom();
   useCloseTerminalHotkey();
@@ -192,6 +199,15 @@ function App() {
               return <WorkspaceView key={id} workspace={w} visible={id === activeId} />;
             })}
           </div>
+          {activeSpace && spacePanel && (
+            <SpacePanel
+              key={activeSpace.id}
+              space={activeSpace}
+              kind={spacePanel}
+              onKind={(k) => setUi({ spacePanel: k })}
+              onClose={() => setUi({ spacePanel: null })}
+            />
+          )}
         </div>
       </div>
       {quickSearchOpen && <QuickSearch onClose={() => setQuickSearchOpen(false)} />}

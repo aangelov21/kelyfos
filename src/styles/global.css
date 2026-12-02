@@ -784,7 +784,7 @@ textarea.snippet-command {
 .main {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   min-width: 0;
 }
 
@@ -3328,4 +3328,242 @@ textarea.agent-message {
   font-size: 13px;
   max-height: 220px;
   overflow-y: auto;
+}
+
+/* ---------- Space panel: Changes and Files ---------- */
+
+/* The workspace area keeps the room; the panel takes a fixed column beside it. */
+.workspace-area {
+  min-width: 0;
+}
+
+.titlebar-panels {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.titlebar-panels + .window-controls {
+  margin-left: 12px;
+}
+
+.titlebar-panels button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.titlebar-panels button:hover {
+  color: var(--text);
+  background: var(--bg-elevated);
+}
+
+.titlebar-panels button.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.space-panel {
+  width: 340px;
+  min-width: 340px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.space-panel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.space-panel-tabs button {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.space-panel-tabs button.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.space-panel-tabs .space-panel-close {
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.space-panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.space-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.space-panel-head .space-branch {
+  flex: none;
+  text-align: left;
+  color: var(--text);
+}
+
+.space-panel-count {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-panel-refresh {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.space-panel-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.space-panel-empty {
+  padding: 16px 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.change-group-title {
+  padding: 8px 12px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+.change-group-title span {
+  opacity: 0.7;
+}
+
+.change-row,
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 12px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.change-row:hover,
+.file-row:hover {
+  background: var(--bg-elevated);
+}
+
+.change-row.selected {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.change-letter {
+  flex: none;
+  width: 16px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-weight: 700;
+  font-size: 12px;
+  text-align: center;
+}
+
+.change-letter.s-m { color: var(--status-pending, #e0a35a); }
+.change-letter.s-a,
+.change-letter.s-u { color: var(--status-connected, #7dd3b0); }
+.change-letter.s-d { color: var(--status-error, #e06c75); }
+.change-letter.s-r { color: var(--accent); }
+
+.change-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.change-dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.diff-view {
+  flex: 1.4;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.diff-title {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-text {
+  flex: 1;
+  margin: 0;
+  padding: 4px 12px 12px;
+  overflow: auto;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diff-text .add { color: var(--status-connected, #7dd3b0); }
+.diff-text .del { color: var(--status-error, #e06c75); }
+.diff-text .hunk { color: var(--accent); }
+
+.file-caret {
+  width: 10px;
+  flex: none;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.file-dir {
+  font-weight: 600;
 }

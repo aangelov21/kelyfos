@@ -1,6 +1,6 @@
 pub mod modules;
 
-use modules::{agent, backup, fonts, pty, ssh_config, storage, variables, workspace};
+use modules::{agent, backup, fonts, pty, space_files, ssh_config, storage, variables, workspace};
 // `Manager` is what brings `get_webview_window` into scope, and the only call
 // is the Windows-only `set_decorations` below — so the import has to carry the
 // same `cfg` or macOS builds warn about it being unused. Dropping it instead of
@@ -142,6 +142,10 @@ pub fn run() {
             agent::stats::claude_daily_stats,
             agent::stats::git_branch,
             agent::stats::claude_last_message,
+            space_files::space_git_status,
+            space_files::space_git_diff,
+            space_files::space_list_dir,
+            space_files::space_open_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

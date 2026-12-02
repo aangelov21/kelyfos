@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 
@@ -18,6 +18,7 @@ import {
   agentRows,
   isSpace,
   pinnedFirst,
+  shortAgo,
   spaceColor,
   togglePin,
   type AgentGroup,
@@ -240,6 +241,13 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const mode = useWorkspacesStore((s) => s.mode);
   const setMode = useWorkspacesStore((s) => s.setMode);
   const titles = useAgentsStore((s) => s.titles);
+  const agentSince = useAgentsStore((s) => s.since);
+  // Re-render twice a minute so "working 3m" keeps counting.
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock((c) => c + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const claudeInstalled = useAgentsStore((s) => s.installed);
   const wsSearch = useWorkspacesStore((s) => s.search);
   const setWsSearch = useWorkspacesStore((s) => s.setSearch);
@@ -336,8 +344,8 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   // Claude, wherever it runs: the spaces' terminals and the hosts area's.
   const agentList = useMemo(
     () =>
-      agentRows(workspaces, openIds, byWorkspace, statuses, { agents, heuristics, finished, activity }, titles),
-    [workspaces, openIds, byWorkspace, statuses, agents, heuristics, finished, activity, titles]
+      agentRows(workspaces, openIds, byWorkspace, statuses, { agents, heuristics, finished, activity }, titles, agentSince),
+    [workspaces, openIds, byWorkspace, statuses, agents, heuristics, finished, activity, titles, agentSince]
   );
 
   const hostsAreaWs = workspaces.find((w) => w.kind === "hosts");
@@ -770,7 +778,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
                           ? `${r.place} · ${queuedMessages[r.terminalId].length} message${
                               queuedMessages[r.terminalId].length > 1 ? "s" : ""
                             } waiting`
-                          : r.place}
+                          : [r.place, shortAgo(r.since)].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     <button
