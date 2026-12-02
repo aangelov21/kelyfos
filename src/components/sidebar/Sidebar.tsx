@@ -47,6 +47,7 @@ import { PresetsDialog } from "../dialogs/PresetsDialog";
 import { SnippetDialog } from "../dialogs/SnippetDialog";
 import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
 import { KnownHostsDialog } from "../dialogs/KnownHostsDialog";
+import { HostImportDialog } from "../dialogs/HostImportDialog";
 import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
 import type { SectionId } from "../dialogs/SettingsDialog";
 
@@ -299,6 +300,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const [editConnection, setEditConnection] = useState<Connection | null>(null);
   const [creatingConnection, setCreatingConnection] = useState(false);
   const [importingConfig, setImportingConfig] = useState(false);
+  const [importing, setImporting] = useState<"putty" | "csv" | null>(null);
   const [knownHosts, setKnownHosts] = useState<{ host: string; port: number } | null | undefined>(undefined);
   const [managingPresets, setManagingPresets] = useState(false);
   const [editSnippet, setEditSnippet] = useState<Snippet | null>(null);
@@ -598,6 +600,10 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       y: r.bottom + 4,
       items: [
         { label: "Import from ~/.ssh/config…", onClick: () => setImportingConfig(true) },
+        ...(navigator.platform.toLowerCase().includes("win")
+          ? [{ label: "Import from PuTTY…", onClick: () => setImporting("putty") }]
+          : []),
+        { label: "Import from a CSV file (Termius…)…", onClick: () => setImporting("csv") },
         { label: "Known hosts…", onClick: () => setKnownHosts(null) },
         ...(allFolders.length
           ? [
@@ -882,6 +888,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
         />
       )}
       {importingConfig && <SshConfigImportDialog onClose={() => setImportingConfig(false)} />}
+      {importing && <HostImportDialog source={importing} onClose={() => setImporting(null)} />}
       {knownHosts !== undefined && (
         <KnownHostsDialog focus={knownHosts ?? undefined} onClose={() => setKnownHosts(undefined)} />
       )}

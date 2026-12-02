@@ -60,6 +60,9 @@ own pull request.
   Settings → Integrations.
 - **Host tabs** carry their host's first tag as a coloured stripe, so a
   production tab stands out.
+- **Import hosts** from PuTTY's saved sessions (Windows) and from a CSV file
+  (Termius and most clients export one), previewed before anything is saved;
+  passwords in a file are never imported.
 - **Known hosts**: see the keys in `~/.ssh/known_hosts` with their fingerprints,
   find a host's keys even under hashed names, and remove stale ones (the old
   file is kept as known_hosts.old). From the hosts ⋯ menu, or "Host key…" on
@@ -87,7 +90,6 @@ Sizes are rough: S a day or less, M a few days, L a week or more.
   their Drive and nothing else; it is not a Kelyfos account. Needs the app
   registered with Google, a published privacy policy, and likely Google's
   review.
-- Import hosts from Termius and PuTTY.
 - A test pass on macOS; so far everything has been tried on Windows only.
 - Code signing, so Windows SmartScreen and macOS Gatekeeper stop warning.
   Needs paid certificates (Apple Developer, a Windows code-signing cert).
