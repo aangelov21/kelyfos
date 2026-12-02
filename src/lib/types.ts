@@ -123,6 +123,31 @@ export interface GitStatus {
   truncated: boolean;
 }
 
+/** A file or folder on a host, from the Files panel (modules/remote_files). */
+export interface RemoteEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  isLink: boolean;
+  size: number | null;
+  /** Seconds since 1970. */
+  modified: number | null;
+}
+
+export interface RemoteListing {
+  path: string;
+  entries: RemoteEntry[];
+  truncated: boolean;
+}
+
+/** One of ssh's questions during a Files session (askpass.rs). */
+export interface FilesPrompt {
+  sessionId: string;
+  promptId: string;
+  text: string;
+  kind: "secret" | "confirm" | "info";
+}
+
 export interface DirEntry {
   name: string;
   isDir: boolean;

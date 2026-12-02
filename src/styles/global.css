@@ -3572,6 +3572,192 @@ textarea.agent-message {
   font-weight: 600;
 }
 
+/* ---------- Host files (HostFilesPanel) ---------- */
+
+.host-files .space-panel-tabs {
+  gap: 8px;
+}
+
+.host-files-picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.host-files-picker.select-trigger,
+.host-files .host-files-picker {
+  height: 30px;
+}
+
+.host-files-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 4px;
+}
+
+.host-files-bar .space-panel-refresh:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.host-files-path {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+}
+
+.host-files input.host-files-path,
+.host-files-inline input,
+.host-files-prompt input {
+  height: 30px;
+}
+
+.host-files-actions {
+  display: flex;
+  gap: 6px;
+  padding: 4px 10px 8px;
+}
+
+.host-files-actions .btn {
+  flex: 1;
+}
+
+.host-files-inline,
+.host-files-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 10px 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  font-size: 13px;
+}
+
+.host-files-prompt {
+  margin-top: 10px;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.host-files-prompt-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.host-files-error {
+  color: var(--status-error, #e06c75);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-row.host-file {
+  padding-right: 10px;
+}
+
+.file-row.host-file .file-name,
+.file-row.host-file .file-dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-row.selected {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.file-row.hidden-file {
+  color: var(--text-muted);
+}
+
+.host-file-size,
+.host-file-date {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+.host-file-size {
+  width: 52px;
+}
+
+.host-file-date {
+  width: 74px;
+}
+
+.space-panel-body.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.host-files-transfers {
+  flex: none;
+  max-height: 180px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding: 6px 0;
+}
+
+.host-transfer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+.host-transfer-dir {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.host-transfer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-transfer-state {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.host-transfer.done .host-transfer-state {
+  color: var(--status-connected, #7dd3b0);
+}
+
+.host-transfer.failed .host-transfer-state {
+  color: var(--status-error, #e06c75);
+}
+
+.host-transfer-bar {
+  position: absolute;
+  left: 12px;
+  bottom: 0;
+  height: 2px;
+  max-width: calc(100% - 24px);
+  background: var(--accent);
+}
+
+.host-transfers-clear {
+  margin: 2px 12px 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 /* ---------- Mods ---------- */
 
 .mod-list {

@@ -58,6 +58,9 @@ own pull request.
   Claude in a team `list_agents` and `send_message`; messages are queued and
   labelled like forwards and show in the team's timeline. Opt-in, from
   Settings → Integrations.
+- **Host files**: a file browser beside the terminals (list, upload, drop,
+  download, rename, new folder, delete), on OpenSSH's own sftp subsystem,
+  with ssh's password and host key questions asked in the panel.
 - **Settings**: the basics first, everything else behind "Show all settings".
 - **The project**: its own repository, a landing page, PRIVACY.md and
   SECURITY.md.
@@ -66,11 +69,7 @@ own pull request.
 
 Sizes are rough: S a day or less, M a few days, L a week or more.
 
-1. **Files, step 2** (L). A real file browser beside the terminal: list,
-   upload, download, drag and drop. Built on an OpenSSH `sftp` session that
-   Kelyfos drives, rather than an SFTP client of its own, so sign-in, keys,
-   jump hosts and known_hosts stay OpenSSH's.
-2. **An outside review of the sync encryption**, before saved passwords may
+1. **An outside review of the sync encryption**, before saved passwords may
    join the sync.
 
 ## Later

@@ -314,6 +314,24 @@ fn sftp_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
     args
 }
 
+/// `ssh … -s user@host sftp`: the SFTP subsystem for the Files panel
+/// (modules/remote_files), which speaks the file protocol itself over ssh's
+/// stdin and stdout. Signs in exactly as ssh_args does. Left out: the host's
+/// port forwards (its terminal holds those, and a second listener on the same
+/// port would only fail), including any from ~/.ssh/config, and a terminal,
+/// X11 and agent forwarding, none of which a file session needs.
+pub(crate) fn sftp_subsystem_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
+    let bare = Connection { forwards: Vec::new(), ..conn.clone() };
+    let mut base = ssh_args(&bare, jumps);
+    let target = base.pop().unwrap_or_default();
+    let mut args: Vec<String> = ["-T", "-x", "-a", "-o", "ClearAllForwardings=yes"].map(String::from).to_vec();
+    args.extend(base);
+    args.push("-s".into());
+    args.push(target);
+    args.push("sftp".into());
+    args
+}
+
 /// One forwarding rule as ssh takes it. No bind address, so ssh binds the
 /// listening side to loopback; an IPv6 target is bracketed, since the spec is
 /// colon-separated.
@@ -1183,6 +1201,22 @@ mod tests {
         }];
         assert_eq!(super::sftp_args(&c, &[]), ["-P", "2222", "-i", "/k/id", "root@example.com"]);
         assert!(args(&c).contains(&"-D".to_string()), "ssh keeps its forwards");
+    }
+
+    /// The Files panel: the sftp subsystem, same sign-in, nothing forwarded.
+    #[test]
+    fn the_files_session_asks_for_the_subsystem_and_forwards_nothing() {
+        let mut c = conn(AuthMethod::Key, 2222, Some("/k/id"));
+        c.forwards = vec![PortForward {
+            kind: ForwardKind::Local,
+            listen_port: 8080,
+            target_host: "localhost".into(),
+            target_port: 80,
+        }];
+        assert_eq!(
+            super::sftp_subsystem_args(&c, &[]),
+            ["-T", "-x", "-a", "-o", "ClearAllForwardings=yes", "-p", "2222", "-i", "/k/id", "-s", "root@example.com", "sftp"]
+        );
     }
 
     #[test]

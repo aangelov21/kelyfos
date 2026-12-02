@@ -26,6 +26,7 @@ import {
 import { useBranches } from "../../lib/useBranches";
 import { getWorkspace, whenWorkspaceReady } from "../../lib/workspaceHandles";
 import { useSnippetsStore } from "../../stores/snippets";
+import { useHostFilesStore } from "../../stores/hostFiles";
 import { useAgentMessagesStore } from "../../stores/agentMessages";
 import { AgentMessageDialog } from "../dialogs/AgentMessageDialog";
 import { TeamDialog } from "../dialogs/TeamDialog";
@@ -461,7 +462,8 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       items: [
         { label: "Connect", onClick: () => goToConnection(c) },
         { label: "Open new session", onClick: () => openConnectionTerminal(c) },
-        { label: "Open files (sftp)", onClick: () => openHostFiles(c) },
+        { label: "Browse files", onClick: () => useHostFilesStore.getState().show(c.id) },
+        { label: "Open sftp prompt", onClick: () => openHostFiles(c) },
         // This host's presets, by name: what the Presets list was mostly for.
         ...presets
           .filter((p) => p.connectionId === c.id)

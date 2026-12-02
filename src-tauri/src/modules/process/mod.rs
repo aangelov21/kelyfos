@@ -51,6 +51,12 @@ const MAX_NODES: usize = 4096;
 ///
 /// This deliberately does not cover the PTY (a terminal is supposed to have a
 /// console) or the hook shim, which Claude spawns from its own console.
+/// Held by every test that starts a child process, for as long as the child
+/// lives. finds_and_classifies_a_real_child reads "this test binary's
+/// children", and another test's child would read as its own.
+#[cfg(test)]
+pub static TEST_CHILDREN: Mutex<()> = Mutex::new(());
+
 pub fn command(program: &str) -> std::process::Command {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = std::process::Command::new(program);
@@ -702,6 +708,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn finds_and_classifies_a_real_child() {
+        let _children = super::TEST_CHILDREN.lock().unwrap_or_else(|e| e.into_inner());
         // `ping` is on every Windows install, is not on the interactive list,
         // and outlives the few milliseconds this needs.
         let mut child = std::process::Command::new("ping")

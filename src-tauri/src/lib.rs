@@ -16,6 +16,12 @@ pub fn run_mcp_stdio() {
     modules::mcp::stdio::run();
 }
 
+/// `kelyfos` started by ssh as its askpass: see modules/remote_files/askpass.rs.
+/// Returns the exit code.
+pub fn run_askpass(token: String) -> i32 {
+    modules::remote_files::askpass::run_client(token)
+}
+
 pub fn run() {
     // Storage opens before the builder so `manage` still happens up front —
     // a command must never find the state missing. When it fails there is
@@ -30,7 +36,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(pty::PtyManager::default())
-        .manage(agent::AgentManager::default());
+        .manage(agent::AgentManager::default())
+        .manage(modules::remote_files::RemoteFiles::default());
 
     if let Ok(db) = db {
         builder = builder.manage(db);
@@ -85,6 +92,7 @@ pub fn run() {
             // work identically for someone who has never heard of it.
             agent::start(app.handle().clone());
             modules::mcp::start(app.handle().clone());
+            modules::remote_files::askpass::start(app.handle().clone());
             // The busy indicator's fallback. On unix each session polls its own
             // PTY for the foreground process group; Windows has no such thing,
             // so one app-global task walks the process tree for every terminal
@@ -166,6 +174,18 @@ pub fn run() {
             modules::mcp::mcp_status,
             modules::mcp::mcp_connect,
             modules::mcp::mcp_disconnect,
+            modules::remote_files::remote_files_open,
+            modules::remote_files::remote_files_list,
+            modules::remote_files::remote_files_mkdir,
+            modules::remote_files::remote_files_rename,
+            modules::remote_files::remote_files_delete,
+            modules::remote_files::remote_files_download,
+            modules::remote_files::remote_files_upload_begin,
+            modules::remote_files::remote_files_upload_chunk,
+            modules::remote_files::remote_files_upload_end,
+            modules::remote_files::remote_files_cancel,
+            modules::remote_files::remote_files_close,
+            modules::remote_files::askpass::remote_files_answer,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -144,6 +144,24 @@ Claude Code's own config, not to settings.json). Claude Code then starts
 Disconnect runs `claude mcp remove`. By hand: `claude mcp remove kelyfos-agents
 --scope user`.
 
+## Host files
+
+**Files** in the title bar (hosts mode), or **Browse files** on a host's menu,
+opens a panel beside the terminals: folders, upload (the button, or drop files
+on the panel), download, rename, new folder, delete.
+
+- It is OpenSSH's `ssh -s … sftp`, so a host signs in exactly as its terminal
+  does: keys, agent, `~/.ssh/config`, jump hosts, known_hosts. Kelyfos speaks
+  only the SFTP file protocol over that process.
+- ssh's questions (a password, a key's passphrase, a new host key) appear in
+  the panel, through `SSH_ASKPASS`. A saved password is given only at that
+  host's exact password prompt, once per session; the host key question is
+  always yours.
+- Folders are deleted only when empty, and transfers are file by file. Whole
+  folders go through the terminal beside it (`scp -r`, `rsync`).
+- **Open sftp prompt** on the same menu is still there for OpenSSH's own
+  interactive `sftp`.
+
 ## Backups
 
 **Your data:** Settings → Backup and updates → **Export settings…** writes one JSON file
@@ -276,8 +294,8 @@ releases go through CI.
 Implemented: spaces with project folders and an agents list, hosts with jump
 hosts and port forwarding, snippets that run on target hosts, multi-pane
 terminal layouts, variables (global → space → terminal), startup
-tasks, import/export, themes, session restoration, shell integration, and
-Claude Code awareness. What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
+tasks, import/export, themes, session restoration, shell integration, a file
+browser for hosts, and Claude Code awareness. What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 If you fork this, change `identifier` and `plugins.updater.endpoints` in
 `src-tauri/tauri.conf.json` and generate your own signing key before releasing.
