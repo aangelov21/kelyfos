@@ -92,6 +92,19 @@ export interface TerminalDef {
  * then on — editing a preset never changes terminals already open.
  */
 /** A saved command (see models.rs Snippet). Pasted on request, run only when asked. */
+/** A mod found in the mods folder; see modules/mods. */
+export interface ModInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  hasScript: boolean;
+  hasStyle: boolean;
+  permissions: string[];
+  /** Why it cannot be used; null when it can. */
+  error: string | null;
+}
+
 /** One changed path in a space's repository (git status --porcelain). */
 export interface GitChange {
   path: string;

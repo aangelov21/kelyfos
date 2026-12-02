@@ -40,6 +40,14 @@ Advanced → *Check for updates*.
 - **Commands typed for you** (startup tasks, snippets run on their hosts) are
   never typed into a password, passphrase or host-key question.
 
+- **Mods** (off until you turn each one on).
+  - Before a script runs, it is shown with the permissions it asks for.
+  - The script runs in a Web Worker, with no access to the page or the app, and with no
+    network and no code loading.
+  - It can only make the calls its granted permissions cover. A mod that later asks for more
+    stays off until it is reviewed again.
+  - See [docs/MODS.md](docs/MODS.md).
+
 ## What it does not defend against
 
 - **Malware, or another person, with access to your user account.** They can
@@ -47,5 +55,7 @@ Advanced → *Check for updates*.
 - **The servers you connect to, and OpenSSH itself.** Their security is their
   own.
 - **Secrets you put in snippets or variables.** These are stored as plain text.
+- **A mod's stylesheet.** It can change how anything looks, as any stylesheet can. Add mods
+  only from people you trust.
 
 How data is stored and what leaves your computer is in [PRIVACY.md](PRIVACY.md).
