@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { groupByFolder, hostAddress, hostInitial } from "../../lib/hosts";
+import { groupByFolder, hostInitial, hostLine } from "../../lib/hosts";
 import { ipc } from "../../lib/ipc";
 import { goToConnection, openLocalTerminal } from "../../lib/openConnection";
 import { tagColor } from "../../lib/tags";
@@ -121,7 +121,7 @@ export function HomeView({ onOpenQuickSearch }: Props) {
                       onClick={(e) => {
                         if (e.detail <= 1) goToConnection(c);
                       }}
-                      title={[c.name, hostAddress(c), c.tags.join(", ")]
+                      title={[c.name, hostLine(c, connections), c.tags.join(", ")]
                         .filter(Boolean)
                         .join("\n")}
                     >
@@ -137,7 +137,7 @@ export function HomeView({ onOpenQuickSearch }: Props) {
                       </span>
                       <span className="host-text">
                         <span className="item-name">{c.name}</span>
-                        <span className="host-address">{hostAddress(c)}</span>
+                        <span className="host-address">{hostLine(c, connections)}</span>
                       </span>
                     </button>
                   ))}

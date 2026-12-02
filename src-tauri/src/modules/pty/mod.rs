@@ -254,8 +254,18 @@ const SSH_PROGRAM: &str = "ssh";
 /// with spaces or a `DOMAIN\user` needs no quoting on any platform.
 /// `check_ssh_target` still runs before this: it is what keeps a username like
 /// `-oProxyCommand=…` from being read as an option, which argv alone would not.
-fn ssh_args(conn: &Connection) -> Vec<String> {
+///
+/// `jumps` are the hosts to go through, outermost first (`storage::jump_chain`),
+/// passed as one `-J`. Each hop signs in the way ssh would on its own: agent,
+/// ~/.ssh/config, default keys. A hop's own key file setting is not applied:
+/// `-J` has no per-hop `-i`, and the alternative, a ProxyCommand, is a shell
+/// command line, which is what moving to argv got rid of.
+fn ssh_args(conn: &Connection, jumps: &[Connection]) -> Vec<String> {
     let mut args = Vec::new();
+    if !jumps.is_empty() {
+        args.push("-J".into());
+        args.push(jumps.iter().map(jump_spec).collect::<Vec<_>>().join(","));
+    }
     if conn.port != 22 {
         args.push("-p".into());
         args.push(conn.port.to_string());
@@ -268,6 +278,21 @@ fn ssh_args(conn: &Connection) -> Vec<String> {
     }
     args.push(format!("{}@{}", conn.username, conn.host));
     args
+}
+
+/// One hop of `-J`: `user@host[:port]`. An IPv6 address is bracketed, since
+/// ProxyJump reads the last colon as the start of a port.
+fn jump_spec(hop: &Connection) -> String {
+    let host = if hop.host.contains(':') {
+        format!("[{}]", hop.host)
+    } else {
+        hop.host.clone()
+    };
+    if hop.port == 22 {
+        format!("{}@{}", hop.username, host)
+    } else {
+        format!("{}@{}:{}", hop.username, host, hop.port)
+    }
 }
 
 #[tauri::command]
@@ -288,7 +313,7 @@ pub async fn pty_open(
     // never interleaves the old session's last bytes into the new stream.
     on_data: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
-    let (conn, startup_tasks, vars, integration_enabled) = {
+    let (conn, jumps, startup_tasks, vars, integration_enabled) = {
         let db = app.state::<Db>();
         let conn = match connection_id.as_deref() {
             Some(id) => Some(storage::get_connection(&db, id)?),
@@ -303,7 +328,14 @@ pub async fn pty_open(
         let integration_enabled = storage::get_setting(&db, "terminal")
             .and_then(|v| v.get("shellIntegration").and_then(|b| b.as_bool()))
             .unwrap_or(true);
-        (conn, startup_tasks, vars, integration_enabled)
+        // Resolved here, while the database is at hand: the chain is read
+        // fresh on every open, so editing a jump host applies to the next
+        // connection through it.
+        let jumps = match &conn {
+            Some(c) => storage::jump_chain(&db, c)?,
+            None => Vec::new(),
+        };
+        (conn, jumps, startup_tasks, vars, integration_enabled)
     };
 
     // `connections_save` checks every connection it stores, but rows saved
@@ -312,6 +344,12 @@ pub async fn pty_open(
     if let Some(c) = &conn {
         c.check_ssh_target().map_err(|e| {
             format!("Connection \"{}\" was not opened. {e} Edit the connection to fix it.", c.name)
+        })?;
+    }
+    // A jump host goes on the same command line, so it passes the same check.
+    for hop in &jumps {
+        hop.check_ssh_target().map_err(|e| {
+            format!("Jump host \"{}\" was not used. {e} Edit that host to fix it.", hop.name)
         })?;
     }
 
@@ -335,7 +373,7 @@ pub async fn pty_open(
         // process now says directly.
         Some(c) => {
             let mut cmd = CommandBuilder::new(SSH_PROGRAM);
-            cmd.args(ssh_args(c));
+            cmd.args(ssh_args(c, &jumps));
             (cmd, SSH_PROGRAM.to_string(), false)
         }
         None => {
@@ -1002,13 +1040,14 @@ mod tests {
             folder: String::new(),
             auth_method: auth,
             key_path: key_path.map(String::from),
+            jump_host_id: None,
             created_at: String::new(),
             updated_at: String::new(),
         }
     }
 
     fn args(c: &Connection) -> Vec<String> {
-        ssh_args(c)
+        ssh_args(c, &[])
     }
 
     #[test]
@@ -1055,5 +1094,28 @@ mod tests {
         let mut c = conn(AuthMethod::Password, 22, None);
         c.username = r"CORP\alice".into();
         assert_eq!(args(&c), [r"CORP\alice@example.com"]);
+    }
+    /// The chain goes in as one `-J`, outermost hop first, each with its own
+    /// user and port. A hop's key file is not passed (`-J` has no per-hop
+    /// `-i`), and an IPv6 hop is bracketed so its colons are not read as a port.
+    #[test]
+    fn jumps_become_one_dash_j_outermost_first() {
+        let target = conn(AuthMethod::Password, 22, None);
+        let mut outer = conn(AuthMethod::Password, 2222, None);
+        outer.username = "alice".into();
+        outer.host = "bastion.example".into();
+        let mut inner = conn(AuthMethod::Key, 22, Some("/home/u/.ssh/inner"));
+        inner.username = "bob".into();
+        inner.host = "fe80::1".into();
+        assert_eq!(
+            ssh_args(&target, &[outer, inner]),
+            ["-J", "alice@bastion.example:2222,bob@[fe80::1]", "root@example.com"]
+        );
+    }
+
+    #[test]
+    fn a_host_with_no_jumps_gets_no_dash_j() {
+        let target = conn(AuthMethod::Password, 22, None);
+        assert!(!ssh_args(&target, &[]).contains(&"-J".to_string()));
     }
 }

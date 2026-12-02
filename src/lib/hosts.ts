@@ -31,3 +31,28 @@ export function groupByFolder(connections: Connection[]): [string, Connection[]]
   }
   return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
+
+/**
+ * The hosts `c` is reached through, outermost first, by name. Stops at a
+ * missing host or a loop rather than throwing: this is for display, and the
+ * backend refuses to open either.
+ */
+export function jumpPath(c: Connection, all: Connection[]): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>([c.id]);
+  let next = c.jumpHostId;
+  while (next && !seen.has(next)) {
+    seen.add(next);
+    const hop = all.find((x) => x.id === next);
+    if (!hop) break;
+    names.unshift(hop.name);
+    next = hop.jumpHostId;
+  }
+  return names;
+}
+
+/** `user@host`, and the route to it when it goes through jump hosts. */
+export function hostLine(c: Connection, all: Connection[]) {
+  const via = jumpPath(c, all);
+  return via.length ? `${hostAddress(c)} via ${via.join(" › ")}` : hostAddress(c);
+}
