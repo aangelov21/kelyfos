@@ -3,6 +3,7 @@ pub mod backup;
 pub mod endpoint;
 pub mod fonts;
 pub mod host_secrets;
+pub mod known_hosts;
 pub mod menu;
 pub mod mods;
 pub mod models;

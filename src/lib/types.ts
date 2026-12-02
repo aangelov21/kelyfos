@@ -123,6 +123,24 @@ export interface GitStatus {
   truncated: boolean;
 }
 
+/** One key in ~/.ssh/known_hosts (modules/known_hosts). */
+export interface KnownHost {
+  line: number;
+  text: string;
+  hosts: string[];
+  hashed: boolean;
+  marker: string | null;
+  keyType: string;
+  fingerprint: string;
+}
+
+export interface KnownHostsFile {
+  path: string;
+  exists: boolean;
+  entries: KnownHost[];
+  skipped: number;
+}
+
 /** A file or folder on a host, from the Files panel (modules/remote_files). */
 export interface RemoteEntry {
   name: string;

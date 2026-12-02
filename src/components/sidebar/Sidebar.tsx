@@ -46,6 +46,7 @@ import { ConnectionDialog } from "../dialogs/ConnectionDialog";
 import { PresetsDialog } from "../dialogs/PresetsDialog";
 import { SnippetDialog } from "../dialogs/SnippetDialog";
 import { SshConfigImportDialog } from "../dialogs/SshConfigImportDialog";
+import { KnownHostsDialog } from "../dialogs/KnownHostsDialog";
 import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
 import type { SectionId } from "../dialogs/SettingsDialog";
 
@@ -298,6 +299,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const [editConnection, setEditConnection] = useState<Connection | null>(null);
   const [creatingConnection, setCreatingConnection] = useState(false);
   const [importingConfig, setImportingConfig] = useState(false);
+  const [knownHosts, setKnownHosts] = useState<{ host: string; port: number } | null | undefined>(undefined);
   const [managingPresets, setManagingPresets] = useState(false);
   const [editSnippet, setEditSnippet] = useState<Snippet | null>(null);
   // Recipients ticked when the message dialog opens; null when it is closed.
@@ -469,6 +471,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           .filter((p) => p.connectionId === c.id)
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((p) => ({ label: `Open “${p.name}”`, onClick: () => openPresetTerminal(p) })),
+        { label: "Host key…", onClick: () => setKnownHosts({ host: c.host, port: c.port }) },
         { label: "Edit…", onClick: () => setEditConnection(c) },
         { label: "Duplicate", onClick: () => duplicateConnection(c.id) },
         { separator: true, label: "" },
@@ -595,6 +598,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       y: r.bottom + 4,
       items: [
         { label: "Import from ~/.ssh/config…", onClick: () => setImportingConfig(true) },
+        { label: "Known hosts…", onClick: () => setKnownHosts(null) },
         ...(allFolders.length
           ? [
               { label: "Collapse all folders", onClick: () => setUi({ collapsedFolders: allFolders }) },
@@ -878,6 +882,9 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
         />
       )}
       {importingConfig && <SshConfigImportDialog onClose={() => setImportingConfig(false)} />}
+      {knownHosts !== undefined && (
+        <KnownHostsDialog focus={knownHosts ?? undefined} onClose={() => setKnownHosts(undefined)} />
+      )}
       {(creatingConnection || editConnection) && (
         <ConnectionDialog
           connection={editConnection}

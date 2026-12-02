@@ -52,7 +52,9 @@ memory.
     computer and sends them nowhere.
 - **OpenSSH** reads and writes `~/.ssh` (config, `known_hosts`, keys) exactly as
   it does in any other terminal. Kelyfos itself reads `~/.ssh/config` only when
-  you import hosts from it.
+  you import hosts from it, and `~/.ssh/known_hosts` only when you open Known
+  hosts. It changes known_hosts only when you remove keys there, keeping the
+  previous file as `known_hosts.old`.
 
 ## What leaves your computer
 

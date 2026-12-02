@@ -1,5 +1,6 @@
 import { invoke, type Channel } from "@tauri-apps/api/core";
 import type {
+  KnownHostsFile,
   RemoteListing,
   AgentSnapshot,
   ClaudeHealth,
@@ -65,6 +66,12 @@ export const ipc = {
     invoke<string>("space_git_diff", { spaceId, path, staged }),
   spaceListDir: (spaceId: string, rel: string) => invoke<DirEntry[]>("space_list_dir", { spaceId, rel }),
   spaceOpenFile: (spaceId: string, rel: string) => invoke<void>("space_open_file", { spaceId, rel }),
+
+  knownHostsList: () => invoke<KnownHostsFile>("known_hosts_list"),
+  /** Remove lines; each must still read as listed, or nothing is removed. */
+  knownHostsRemove: (lines: { line: number; text: string }[]) => invoke<number>("known_hosts_remove", { lines }),
+  /** Lines OpenSSH matches for a host, hashed names included (ssh-keygen -F). */
+  knownHostsFind: (host: string, port: number) => invoke<number[]>("known_hosts_find", { host, port }),
 
   /** A host's Files panel: resolves once signed in, with the starting folder. */
   filesOpen: (sessionId: string, connectionId: string) => invoke<string>("remote_files_open", { sessionId, connectionId }),
