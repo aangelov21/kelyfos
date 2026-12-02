@@ -3715,3 +3715,11 @@ textarea.agent-message {
 .main {
   position: relative;
 }
+
+/* The Settings switch between the basics and everything. */
+.settings-all {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}

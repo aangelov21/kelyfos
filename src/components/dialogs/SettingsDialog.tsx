@@ -126,6 +126,7 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
     all: [],
   });
   const [open, setOpen] = useState<SectionId>(initialSection);
+  const showAll = useSettingsStore((st) => st.ui.settingsShowAll ?? false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [scrollbackDraft, setScrollbackDraft] = useState<string | null>(null);
   const [themeName, setThemeName] = useState("");
@@ -282,6 +283,20 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
       width={560}
       footer={<button className="btn primary" onClick={onClose}>Done</button>}
     >
+      {/* The basics first: most people set a shell, a theme and a font and
+          never come back. The rest stays one switch away, not gone. */}
+      <div className="switch-row settings-all">
+        <button
+          role="switch"
+          aria-checked={showAll}
+          className={`switch${showAll ? " on" : ""}`}
+          onClick={() => setUi({ settingsShowAll: !showAll })}
+        >
+          <span className="switch-knob" />
+        </button>
+        <span>Show all settings</span>
+      </div>
+
       <Section id="terminal" title="Terminal" open={open === "terminal"} onOpen={setOpen}>
         <div className="form-row">
           <label>Default shell</label>
@@ -324,6 +339,8 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             Pre-filled as the key file when you create a new SSH-key connection.
           </span>
         </div>
+{showAll && (
+<>
         {/* zsh and bash only, so on Windows a switch that can do nothing is
             left out rather than shown working. The stored value is kept. */}
         {!isWindows && (
@@ -397,8 +414,13 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             25 MB, so many busy tabs add up; lowering it trims open terminals too.
           </span>
         </div>
+</>
+)}
+
       </Section>
 
+{showAll && (
+<>
       <Section
         id="variables"
         title="Global variables"
@@ -407,6 +429,9 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
       >
         <VariablesEditor scope="global" ownerId={null} />
       </Section>
+</>
+)}
+
 
       <Section
         id="appearance"
@@ -450,6 +475,8 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
               onChange={(accent) => setUi({ accent })}
             />
           </div>
+{showAll && (
+<>
           {/* Next to the theme they override, not down with the font controls:
               all three answer "what colour is this". */}
           <div className="form-row">
@@ -468,6 +495,9 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
               onChange={(background) => setTerminal({ background })}
             />
           </div>
+</>
+)}
+
         </div>
 
         <div className="form-grid">
@@ -491,6 +521,8 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
               onChange={(e) => setTerminal({ fontSize: Number(e.target.value) || 13 })}
             />
           </div>
+{showAll && (
+<>
           <div className="form-row">
             <label>Font weight</label>
             <Select
@@ -555,8 +587,13 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
               ]}
             />
           </div>
+</>
+)}
+
         </div>
 
+{showAll && (
+<>
         <button
           className="settings-section collapsible"
           aria-expanded={paletteOpen}
@@ -608,6 +645,9 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
             </div>
           </>
         )}
+</>
+)}
+
       </Section>
 
       {/* Optional tools that work alongside the terminal. After the basics, not
@@ -625,7 +665,7 @@ export function SettingsDialog({ onClose, initialSection = "terminal" }: Props) 
         <ModsSettings />
       </Section>
 
-      <Section id="advanced" title="Advanced" open={open === "advanced"} onOpen={setOpen}>
+      <Section id="advanced" title="Backup and updates" open={open === "advanced"} onOpen={setOpen}>
         <div className="form-row">
           <label>Import / export</label>
           <div className="form-inline">
