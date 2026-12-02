@@ -38,7 +38,7 @@ fn now() -> String {
     chrono::Utc::now().to_rfc3339()
 }
 
-fn row_to_connection(row: &rusqlite::Row) -> rusqlite::Result<Connection> {
+pub(crate) fn row_to_connection(row: &rusqlite::Row) -> rusqlite::Result<Connection> {
     Ok(Connection {
         id: row.get("id")?,
         name: row.get("name")?,
@@ -218,6 +218,7 @@ pub fn connections_delete(db: tauri::State<Db>, id: String) -> Result<(), String
         .map_err(|e| e.to_string())?;
     conn.execute("DELETE FROM connections WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
+    crate::modules::sync::record_deletion(&conn, "connection", &id);
     Ok(())
 }
 
@@ -373,7 +374,7 @@ pub fn terminals_delete(db: tauri::State<Db>, id: String) -> Result<(), String> 
 
 // ---------- Snippets ----------
 
-fn row_to_snippet(row: &rusqlite::Row) -> rusqlite::Result<Snippet> {
+pub(crate) fn row_to_snippet(row: &rusqlite::Row) -> rusqlite::Result<Snippet> {
     Ok(Snippet {
         id: row.get("id")?,
         name: row.get("name")?,
@@ -459,6 +460,7 @@ pub fn snippets_delete(db: tauri::State<Db>, id: String) -> Result<(), String> {
     let conn = db.0.lock().unwrap();
     conn.execute("DELETE FROM snippets WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
+    crate::modules::sync::record_deletion(&conn, "snippet", &id);
     Ok(())
 }
 

@@ -69,6 +69,13 @@ export const ipc = {
   sshGenerateKey: (host: string) =>
     invoke<{ privatePath: string; publicKey: string }>("ssh_generate_key", { host }),
 
+  // Sync: the passphrase goes to the keychain and never comes back.
+  syncNow: (folder: string) =>
+    invoke<{ received: number; wrote: boolean; hosts: number; snippets: number }>("sync_now", { folder }),
+  syncSetPassphrase: (passphrase: string) => invoke<void>("sync_set_passphrase", { passphrase }),
+  syncForgetPassphrase: () => invoke<void>("sync_forget_passphrase"),
+  syncHasPassphrase: () => invoke<boolean>("sync_has_passphrase"),
+
   modsList: () => invoke<ModInfo[]>("mods_list"),
   /** A mod's script ("main") or stylesheet ("style"), as its manifest names it. */
   modRead: (id: string, which: "main" | "style") => invoke<string>("mod_read", { id, which }),

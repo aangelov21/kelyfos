@@ -10,6 +10,7 @@ import { SpacesHome } from "./components/layout/SpacesHome";
 import { SpacePanel } from "./components/layout/SpacePanel";
 import { ModToasts } from "./components/dialogs/ModsSettings";
 import { useModsStore } from "./lib/mods";
+import { startSync } from "./lib/sync";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog, type SectionId } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
@@ -156,6 +157,8 @@ function App() {
         await useWorkspacesStore.getState().restoreSession();
         // After the settings, which hold what each mod was allowed.
         void useModsStore.getState().reload();
+        // Off unless a sync folder is set; see lib/sync.
+        startSync();
       } catch (e) {
         console.error("boot failed:", e);
       }

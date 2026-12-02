@@ -54,20 +54,25 @@ memory.
   *Check for updates*, or if you turn on checking at startup, which is off by
   default. GitHub sees your IP address, as with any download.
 - **Links you click in a terminal.** They open in your default browser.
+- **Sync, only if you turn it on** (Settings → Sync).
+  - Kelyfos writes one file, `kelyfos-sync.bin`, to a folder you choose. Your cloud app (Google
+    Drive, OneDrive, Dropbox, iCloud) copies it to your other computers.
+  - The file holds your hosts and snippets, never private keys or passwords, encrypted before
+    it is written. The cloud only ever stores ciphertext.
+  - The passphrase that encrypts it is kept in this computer's keychain (Windows Credential
+    Manager, macOS Keychain), and nowhere else.
 
 Nothing else. The app's content security policy does not let the interface load
 or connect to anything outside the app itself.
-
-Sync between computers is on the [roadmap](docs/ROADMAP.md). If it ships, it
-will write an encrypted file to a folder you choose, and this page will say so
-before the release that adds it.
 
 ## Deleting your data
 
 1. If you connected the Claude Code integration, disconnect it first (Settings →
    Integrations), or remove Kelyfos's entries from `~/.claude/settings.json`.
-2. Uninstall Kelyfos.
-3. Delete the app data folder above.
+2. If you used sync, press **Forget** next to the passphrase (Settings → Sync), then delete
+   `kelyfos-sync.bin` from your sync folder.
+3. Uninstall Kelyfos.
+4. Delete the app data folder above.
 
 ## Changes
 
