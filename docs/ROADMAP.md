@@ -1,0 +1,64 @@
+# Roadmap
+
+Where this fork is going: a Termius-style SSH client that stays local-first and
+lets OpenSSH do the connecting. Each item lands as its own pull request.
+
+## Done
+
+### 0.2.0
+
+- **Security**: ssh command injection closed (S1), the fork's own identifier and
+  signing key (S4), import preview before anything runs (S2), CSP and no
+  blanket file access (S3), terminal links through the system browser (S6),
+  CI actions pinned to commit SHAs (S5), layout import fixed (S7).
+- **Terminal**: output over a channel with flow control (P1); ssh runs as the
+  tab's own process, with a reconnect card when it ends (UX3).
+- **Hosts**: hosts first in the sidebar, one click to connect (UX1); an
+  address-first host form that takes a pasted `user@host:port` (UX2); a home
+  screen and quick connect from Ctrl+P (UX4); import from `~/.ssh/config`
+  (UX5); per-platform settings (UX6).
+- **SSH**: jump hosts (`-J`, chains included) and port forwarding (`-L`, `-R`,
+  `-D`).
+- **Performance**: the stats bar polls only what is on screen (P2), slow
+  commands off the main thread (P3), WebGL released by hidden tabs and a
+  scrollback setting (P4), no process scan when every tab is ssh (P5).
+
+### Since 0.2.0
+
+- **Snippets**: saved commands, pasted into the terminal you were in.
+
+## Next
+
+In order. Sizes are rough: S a day or less, M a few days, L a week or more.
+
+1. **Easier first connection** (M). One guided panel instead of a form:
+   address, then how to sign in (password, an existing key, or "make a key for
+   me"), then a connection test, then save. "Make a key for me" generates an
+   ed25519 key and copies its public half to the server, so the password is
+   typed once and never again.
+2. **Files, step 1** (S). A "Files" action on a host opens OpenSSH's `sftp` in a
+   tab: same sign-in, same jump host, works today with no new transport.
+3. **Saved passwords** (M). Opt-in, kept in the system keychain (Windows
+   Credential Manager, macOS Keychain) and handed to ssh through
+   `SSH_ASKPASS`, never stored by the app itself.
+4. **Broadcast** (S). Type into several terminals at once, with a clear marker on
+   every tab that is receiving.
+5. **Files, step 2** (L). A real file browser beside the terminal: list, upload,
+   download, drag and drop. Needs an SFTP client inside the app (russh), with
+   its own handling of keys, agent and known hosts, which is why it comes
+   after the steps that reuse OpenSSH.
+6. **Simpler organisation** (L, UX7). Workspaces become "Layouts" in the rail;
+   presets fold into hosts as startup commands. Changes stored data, so it
+   ships with a migration.
+7. **Simpler settings** (S). Basic and Advanced, with the options most people
+   never touch out of the first view.
+
+## Later
+
+- known_hosts viewer: see and remove host keys without a text editor.
+- Tab colour from the host's tag, so production tabs stand out.
+- Import hosts from Termius and PuTTY.
+- CI on every pull request: `cargo test` and `tsc` on Windows and macOS.
+- A test pass on macOS; so far everything has been tried on Windows only.
+- Code signing, so Windows SmartScreen and macOS Gatekeeper stop warning.
+  Needs paid certificates (Apple Developer, a Windows code-signing cert).
