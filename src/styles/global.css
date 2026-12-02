@@ -3003,3 +3003,165 @@ button.switch.on .switch-knob {
   font-size: 11px;
   line-height: 1.35;
 }
+
+/* ---------- Spaces and hosts mode ---------- */
+
+/* The two halves of the app as one segmented control at the top of the
+   sidebar: always in view and labelled, so it reads as the way between them. */
+.mode-switch {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  margin: 10px 8px 2px;
+  padding: 3px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.mode-switch button {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-switch button:hover {
+  color: var(--text);
+}
+
+.mode-switch button.active {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+}
+
+.mode-switch button svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Something on the other side wants looking at (see `noticeOf`). */
+.mode-switch .status-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+}
+
+/* In the rail the same two buttons stack, without their labels. */
+.sidebar.collapsed .mode-switch {
+  flex-direction: column;
+  margin: 0;
+  width: 40px;
+}
+
+.sidebar.collapsed .mode-switch .mode-label {
+  display: none;
+}
+
+.sidebar.collapsed .mode-switch button {
+  height: 32px;
+}
+
+.sidebar.collapsed .mode-switch .status-dot {
+  top: 3px;
+  right: 3px;
+}
+
+/* A space: its colour and initial, its name, and the branch its folder is on. */
+.sidebar-item.space-item {
+  gap: 10px;
+  padding: 6px 10px;
+}
+
+/* The name keeps its width and the branch takes what is left, so a long
+   branch is what gets cut, not the name that identifies the row. */
+.space-item .item-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.space-branch {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Agents, grouped by what they need from the user. */
+.agent-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 18px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.agent-group span {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.sidebar-item.agent-item {
+  gap: 10px;
+  padding: 5px 10px 5px 14px;
+}
+
+.agent-item .host-text {
+  min-width: 0;
+}
+
+/* Settings on the left of the footer, the collapse control in the corner. */
+.sidebar-footer {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sidebar-settings:hover {
+  color: var(--text);
+  background: var(--bg-elevated);
+}
+
+/* A host in the rail: its avatar, with the dot of its open sessions. */
+.rail-host {
+  position: relative;
+}
+
+.rail-host .status-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+}

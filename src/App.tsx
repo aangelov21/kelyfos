@@ -6,6 +6,7 @@ import "./styles/global.css";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TitleBar } from "./components/layout/TitleBar";
 import { HomeView } from "./components/layout/HomeView";
+import { SpacesHome } from "./components/layout/SpacesHome";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
@@ -112,6 +113,7 @@ function App() {
   const workspaces = useWorkspacesStore((s) => s.workspaces);
   const openIds = useWorkspacesStore((s) => s.openIds);
   const activeId = useWorkspacesStore((s) => s.activeId);
+  const mode = useWorkspacesStore((s) => s.mode);
 
   useTerminalZoom();
   useCloseTerminalHotkey();
@@ -162,19 +164,26 @@ function App() {
 
   return (
     <div className="app">
-      <TitleBar
-        onOpenSettings={() => {
-          setSettingsSection("terminal");
-          setSettingsOpen(true);
-        }}
-      />
+      <TitleBar />
       <div className="app-body">
-        <Sidebar onOpenQuickSearch={() => setQuickSearchOpen(true)} />
+        <Sidebar
+          onOpenQuickSearch={() => setQuickSearchOpen(true)}
+          onOpenSettings={() => {
+            setSettingsSection("terminal");
+            setSettingsOpen(true);
+          }}
+        />
         <div className="main">
           <div className="workspace-area">
-            {openIds.length === 0 && (
-              <HomeView onOpenQuickSearch={() => setQuickSearchOpen(true)} />
-            )}
+            {/* Each half has its own home for when it has nothing in front. The
+                open workspaces stay mounted underneath, hidden, so switching
+                modes never restarts a session. */}
+            {!activeId &&
+              (mode === "hosts" ? (
+                <HomeView onOpenQuickSearch={() => setQuickSearchOpen(true)} />
+              ) : (
+                <SpacesHome />
+              ))}
             {openIds.map((id) => {
               const w = workspaces.find((x) => x.id === id);
               if (!w) return null;

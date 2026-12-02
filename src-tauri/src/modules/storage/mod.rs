@@ -232,6 +232,8 @@ fn row_to_workspace(row: &rusqlite::Row) -> rusqlite::Result<Workspace> {
         tags: serde_json::from_str(&row.get::<_, String>("tags")?).unwrap_or_default(),
         layout: serde_json::from_str(&row.get::<_, String>("layout")?)
             .unwrap_or(serde_json::Value::Null),
+        kind: row.get("kind")?,
+        folder: row.get("folder")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
@@ -258,11 +260,16 @@ pub fn workspaces_save(db: tauri::State<Db>, mut workspace: Workspace) -> Result
     if workspace.created_at.is_empty() {
         workspace.created_at = workspace.updated_at.clone();
     }
+    if workspace.kind != WORKSPACE_KIND_HOSTS {
+        workspace.kind = WORKSPACE_KIND_SPACE.to_string();
+    }
+    workspace.folder = workspace.folder.trim().to_string();
     conn.execute(
-        r#"INSERT INTO workspaces (id, name, description, icon, tags, layout, created_at, updated_at)
-           VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+        r#"INSERT INTO workspaces (id, name, description, icon, tags, layout, created_at, updated_at, kind, folder)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
            ON CONFLICT(id) DO UPDATE SET
-             name=?2, description=?3, icon=?4, tags=?5, layout=?6, updated_at=?8"#,
+             name=?2, description=?3, icon=?4, tags=?5, layout=?6, updated_at=?8,
+             kind=?9, folder=?10"#,
         params![
             workspace.id,
             workspace.name,
@@ -272,6 +279,8 @@ pub fn workspaces_save(db: tauri::State<Db>, mut workspace: Workspace) -> Result
             serde_json::to_string(&workspace.layout).unwrap(),
             workspace.created_at,
             workspace.updated_at,
+            workspace.kind,
+            workspace.folder,
         ],
     )
     .map_err(|e| e.to_string())?;

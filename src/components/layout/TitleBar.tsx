@@ -3,10 +3,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import logoUrl from "../../assets/kelyfos-logo.png";
 
-interface Props {
-  onOpenSettings: () => void;
-}
-
 const platform = navigator.platform.toLowerCase();
 /** Only macOS overlays its window controls on the bar and needs room for them. */
 const isMac = platform.includes("mac");
@@ -28,19 +24,13 @@ const isWindows = platform.includes("win");
  * the pointer actually landed on as a handle, which is why the logo opts in
  * explicitly and the buttons, by saying nothing, stay clickable.
  */
-export function TitleBar({ onOpenSettings }: Props) {
+export function TitleBar() {
   return (
     <div
       className={`titlebar${isMac ? " mac" : ""}${isWindows ? " win" : ""}`}
       data-tauri-drag-region
     >
       <img className="titlebar-logo" src={logoUrl} alt="Kelyfos" data-tauri-drag-region />
-      <button className="titlebar-btn" title="Settings" onClick={onOpenSettings}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-          <circle cx="12" cy="12" r="3.2" />
-          <path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a1.9 1.9 0 1 1-2.7 2.7l-.05-.06a1.6 1.6 0 0 0-1.78-.32 1.6 1.6 0 0 0-.97 1.47V21a1.9 1.9 0 0 1-3.8 0v-.1a1.6 1.6 0 0 0-1.04-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a1.9 1.9 0 1 1-2.7-2.7l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.98H3a1.9 1.9 0 0 1 0-3.8h.1a1.6 1.6 0 0 0 1.46-1.03 1.6 1.6 0 0 0-.32-1.78l-.06-.05a1.9 1.9 0 1 1 2.7-2.7l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a1.9 1.9 0 1 1 3.8 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.78-.32l.05-.06a1.9 1.9 0 1 1 2.7 2.7l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a1.9 1.9 0 0 1 0 3.8h-.1a1.6 1.6 0 0 0-1.47.97Z" />
-        </svg>
-      </button>
       {isWindows && <WindowControls />}
     </div>
   );

@@ -266,10 +266,27 @@ pub struct Workspace {
     /// FlexLayout model JSON, stored verbatim.
     #[serde(default)]
     pub layout: serde_json::Value,
+    /// What the workspace is to the user: a "space" (a project, with its own
+    /// folder, tabs and agents; the main list) or "hosts", the one area ssh
+    /// sessions open in, shown in hosts mode. Anything else is stored as a
+    /// space. Defaulted so exports and backups from before it still read.
+    #[serde(default = "default_workspace_kind")]
+    pub kind: String,
+    /// A space's project folder: local terminals in it start there, and its
+    /// git branch is shown next to it. Empty for none.
+    #[serde(default)]
+    pub folder: String,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
     pub updated_at: String,
+}
+
+pub const WORKSPACE_KIND_SPACE: &str = "space";
+pub const WORKSPACE_KIND_HOSTS: &str = "hosts";
+
+fn default_workspace_kind() -> String {
+    WORKSPACE_KIND_SPACE.to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

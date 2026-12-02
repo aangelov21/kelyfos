@@ -1,4 +1,4 @@
-import type { Connection } from "./types";
+import type { Connection, Workspace } from "./types";
 import { emptyConnection, useConnectionsStore } from "../stores/connections";
 import { setRunOnce, takeRunOnce, useTerminalsStore } from "../stores/terminals";
 import { useWorkspacesStore } from "../stores/workspaces";
@@ -41,28 +41,53 @@ export function goToConnection(c: Connection) {
   else whenWorkspaceReady(first.workspaceId, (h) => h.focusTerminal(first.terminalId));
 }
 
+const blankWorkspace = (w: Pick<Workspace, "name" | "description" | "icon" | "kind">): Workspace => ({
+  id: "",
+  tags: [],
+  layout: null,
+  folder: "",
+  createdAt: "",
+  updatedAt: "",
+  ...w,
+});
+
 /**
- * Where a terminal opened from outside the grid goes: the active workspace, in
- * whichever pane has the focus (the layout adds new tabs to the active
- * tabset). With no workspace open it falls back to an auto-created
- * "Terminals" one, so opening a host never starts with "make a workspace".
+ * Where every ssh session opens: the hosts area, the one workspace of kind
+ * "hosts", shown in hosts mode. Created the first time a host is opened, so
+ * it exists only for people who use hosts. A new tab goes to whichever of its
+ * panes has the focus (the layout adds new tabs to the active tabset).
  */
-async function targetWorkspace() {
+export async function hostsArea() {
   const wsState = useWorkspacesStore.getState();
-  const active = wsState.workspaces.find((w) => w.id === wsState.activeId);
-  if (active) return active;
   return (
-    wsState.workspaces.find((w) => w.name === "Terminals") ??
-    (await wsState.save({
-      id: "",
-      name: "Terminals",
-      description: "Standalone terminals",
-      tags: [],
-      icon: "terminal",
-      layout: null,
-      createdAt: "",
-      updatedAt: "",
-    }))
+    wsState.workspaces.find((w) => w.kind === "hosts") ??
+    (await wsState.save(
+      blankWorkspace({ name: "Hosts", description: "SSH sessions", icon: "server", kind: "hosts" })
+    ))
+  );
+}
+
+/**
+ * Where a local terminal opened from outside the grid goes: the active space,
+ * else the last one, else an auto-created "Terminals" space, so opening a
+ * shell never starts with "make a space".
+ */
+export async function targetSpace() {
+  const wsState = useWorkspacesStore.getState();
+  const space = (id: string | null) =>
+    wsState.workspaces.find((w) => w.id === id && w.kind !== "hosts");
+  return (
+    space(wsState.activeId) ??
+    space(wsState.lastSpaceId) ??
+    wsState.workspaces.find((w) => w.name === "Terminals" && w.kind !== "hosts") ??
+    (await wsState.save(
+      blankWorkspace({
+        name: "Terminals",
+        description: "Standalone terminals",
+        icon: "terminal",
+        kind: "space",
+      })
+    ))
   );
 }
 
@@ -74,7 +99,7 @@ export interface OpenOptions {
 }
 
 async function openTerminalIn(connection: Connection | null, opts: OpenOptions = {}) {
-  const ws = await targetWorkspace();
+  const ws = connection ? await hostsArea() : await targetSpace();
   // The id is chosen here rather than by the backend so the command is already
   // waiting under it when the view mounts, and saving is what mounts the view.
   const id = crypto.randomUUID();
@@ -96,7 +121,7 @@ async function openTerminalIn(connection: Connection | null, opts: OpenOptions =
   useWorkspacesStore.getState().open(ws.id);
 }
 
-/** Open a saved connection as a new terminal; see `targetWorkspace`. */
+/** Open a saved connection as a new terminal in the hosts area. */
 export function openConnectionTerminal(c: Connection, opts?: OpenOptions) {
   return openTerminalIn(c, opts);
 }
