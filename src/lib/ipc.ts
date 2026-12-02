@@ -1,4 +1,5 @@
 import { invoke, type Channel } from "@tauri-apps/api/core";
+import type { PuttySession } from "./hostImport";
 import type {
   KnownHostsFile,
   RemoteListing,
@@ -67,6 +68,8 @@ export const ipc = {
   spaceListDir: (spaceId: string, rel: string) => invoke<DirEntry[]>("space_list_dir", { spaceId, rel }),
   spaceOpenFile: (spaceId: string, rel: string) => invoke<void>("space_open_file", { spaceId, rel }),
 
+  /** PuTTY's saved ssh sessions (Windows; empty elsewhere). */
+  puttySessions: () => invoke<PuttySession[]>("putty_sessions"),
   knownHostsList: () => invoke<KnownHostsFile>("known_hosts_list"),
   /** Remove lines; each must still read as listed, or nothing is removed. */
   knownHostsRemove: (lines: { line: number; text: string }[]) => invoke<number>("known_hosts_remove", { lines }),
