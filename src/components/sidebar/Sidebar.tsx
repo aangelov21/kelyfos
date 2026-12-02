@@ -625,7 +625,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           </div>
           {shownAgents.length === 0 && (
             <div className="sidebar-item sidebar-empty">
-              {agentQuery ? "No matching agents" : "Claude sessions in open spaces show here."}
+              {agentQuery ? "No matching agents" : "No Claude sessions running"}
             </div>
           )}
           {AGENT_GROUPS.map(({ group, label }) => {
