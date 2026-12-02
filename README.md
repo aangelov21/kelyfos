@@ -120,6 +120,30 @@ conversation content, and none of it enters a backup or an export.
 On Windows each event costs about 170 ms, essentially all of it PowerShell
 starting, which adds roughly a third of a second per tool call.
 
+### Agents talking to each other (optional)
+
+A second, separate button in the same panel registers Kelyfos as an MCP server
+in Claude Code (`claude mcp add --scope user kelyfos-agents`, which writes to
+Claude Code's own config, not to settings.json). Claude Code then starts
+`kelyfos --mcp` for each new session, and that session gets two tools:
+`list_agents` and `send_message`.
+
+- An agent sees and reaches only agents that share a team with it (Teams, in
+  the sidebar). Without a team the tools answer that there is no one.
+- The calling terminal is known from `KELYFOS_TERMINAL_ID`, which every
+  Kelyfos terminal sets and Claude Code passes to the server. It has to name a
+  terminal that is open right now.
+- A message goes through the same queue as the Agents list: typed into the
+  other agent's prompt only when that agent is idle, marked as coming from
+  another agent, and shown in the team's timeline. At most 20 per agent per
+  minute, 8000 characters each.
+- `--mcp` holds no state. Each tool call is one request to the running app
+  over a named pipe (`\\.\pipe\kelyfos-mcp-<user>`) or a unix socket
+  (`<data dir>/kelyfos/mcp.sock`), and the app answers it.
+
+Disconnect runs `claude mcp remove`. By hand: `claude mcp remove kelyfos-agents
+--scope user`.
+
 ## Backups
 
 **Your data:** Settings → Backup and updates → **Export settings…** writes one JSON file
@@ -254,9 +278,6 @@ hosts and port forwarding, snippets that run on target hosts, multi-pane
 terminal layouts, variables (global → space → terminal), startup
 tasks, import/export, themes, session restoration, shell integration, and
 Claude Code awareness. What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
-
-Planned (stub in `src-tauri/src/modules/mcp`): MCP server and per-workspace
-permissions.
 
 If you fork this, change `identifier` and `plugins.updater.endpoints` in
 `src-tauri/tauri.conf.json` and generate your own signing key before releasing.

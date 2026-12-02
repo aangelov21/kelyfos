@@ -3304,6 +3304,10 @@ textarea.agent-message {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 }
 
+.team-entry.direct {
+  border-left-color: var(--accent);
+}
+
 .team-entry.note {
   background: transparent;
   border-style: dashed;
