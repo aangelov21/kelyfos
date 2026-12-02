@@ -463,6 +463,65 @@ body {
   white-space: nowrap;
 }
 
+/* Run on the snippet's hosts. Always shown on a row that has hosts, dimmed
+   until hovered: it is how the row says it has any. */
+.snippet-run {
+  margin-left: auto;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.sidebar-item:hover .snippet-run {
+  opacity: 1;
+}
+
+.snippet-run:hover {
+  background: var(--bg-elevated);
+  color: var(--accent);
+}
+
+/* A target in the snippet panel: the sidebar's host row, with a remove button. */
+.snippet-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.snippet-target .host-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.snippet-target-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.snippet-target-remove:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
 /* The command field: a command is code, and long ones are read line by line. */
 textarea.snippet-command {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;

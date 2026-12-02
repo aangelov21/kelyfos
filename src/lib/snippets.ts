@@ -1,6 +1,8 @@
 import { ipc } from "./ipc";
+import { openConnectionTerminal } from "./openConnection";
 import { targetTerminal } from "./terminalHandles";
-import type { Snippet } from "./types";
+import type { Connection, Snippet } from "./types";
+import { useConnectionsStore } from "../stores/connections";
 import { useTerminalsStore } from "../stores/terminals";
 
 /**
@@ -30,4 +32,34 @@ export async function sendSnippet(snippet: Snippet, run: boolean): Promise<boole
   if (run) target.handle.enter();
   target.handle.focus();
   return true;
+}
+
+/** A snippet's target hosts that still exist, in the order they were added. */
+export function targetHosts(snippet: Snippet, connections: Connection[]) {
+  return snippet.targets.flatMap((id) => connections.filter((c) => c.id === id));
+}
+
+/**
+ * Run a snippet on its target hosts: a new tab per host, which connects and
+ * types the command once the server is ready. The waiting, and the refusal to
+ * type into a password or host-key question, are the backend's (the run_once
+ * argument of pty_open); ${NAME} is filled there from that terminal's own
+ * variables. Returns how many tabs it opened.
+ */
+export async function runOnTargets(snippet: Snippet): Promise<number> {
+  const hosts = targetHosts(snippet, useConnectionsStore.getState().connections);
+  for (const c of hosts) {
+    await openConnectionTerminal(c, {
+      title: `${c.name} · ${snippet.name}`,
+      runOnce: snippet.command,
+    });
+  }
+  return hosts.length;
+}
+
+/** "web-01", "web-01 and db-01", "3 hosts": for a button or a question. */
+export function hostsLabel(hosts: Connection[]) {
+  if (hosts.length === 1) return hosts[0].name;
+  if (hosts.length === 2) return `${hosts[0].name} and ${hosts[1].name}`;
+  return `${hosts.length} hosts`;
 }

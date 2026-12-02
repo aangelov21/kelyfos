@@ -1,6 +1,6 @@
 import type { Connection } from "./types";
 import { emptyConnection, useConnectionsStore } from "../stores/connections";
-import { useTerminalsStore } from "../stores/terminals";
+import { setRunOnce, takeRunOnce, useTerminalsStore } from "../stores/terminals";
 import { useWorkspacesStore } from "../stores/workspaces";
 import { getWorkspace, whenWorkspaceReady } from "./workspaceHandles";
 
@@ -66,23 +66,39 @@ async function targetWorkspace() {
   );
 }
 
-async function openTerminalIn(connection: Connection | null) {
+export interface OpenOptions {
+  /** Tab title; the host's name otherwise. */
+  title?: string;
+  /** Typed once the session is ready, on this first open only. */
+  runOnce?: string;
+}
+
+async function openTerminalIn(connection: Connection | null, opts: OpenOptions = {}) {
   const ws = await targetWorkspace();
-  await useTerminalsStore.getState().save({
-    id: "",
-    workspaceId: ws.id,
-    connectionId: connection?.id ?? null,
-    title: connection?.name ?? "Terminal",
-    startupTasks: [],
-    sortOrder: 0,
-    shell: "",
-  });
+  // The id is chosen here rather than by the backend so the command is already
+  // waiting under it when the view mounts, and saving is what mounts the view.
+  const id = crypto.randomUUID();
+  if (opts.runOnce) setRunOnce(id, opts.runOnce);
+  try {
+    await useTerminalsStore.getState().save({
+      id,
+      workspaceId: ws.id,
+      connectionId: connection?.id ?? null,
+      title: opts.title ?? connection?.name ?? "Terminal",
+      startupTasks: [],
+      sortOrder: 0,
+      shell: "",
+    });
+  } catch (e) {
+    takeRunOnce(id);
+    throw e;
+  }
   useWorkspacesStore.getState().open(ws.id);
 }
 
 /** Open a saved connection as a new terminal; see `targetWorkspace`. */
-export function openConnectionTerminal(c: Connection) {
-  return openTerminalIn(c);
+export function openConnectionTerminal(c: Connection, opts?: OpenOptions) {
+  return openTerminalIn(c, opts);
 }
 
 /** A local shell in a new tab, for when there is no grid to press ＋ in. */

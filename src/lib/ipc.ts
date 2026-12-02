@@ -87,7 +87,10 @@ export const ipc = {
     cols: number,
     rows: number,
     /** Receives this session's output as raw bytes, in order. */
-    onData: Channel<ArrayBuffer>
+    onData: Channel<ArrayBuffer>,
+    /** Typed once the session is ready, for this open only: a snippet run on
+     *  a target host. A reconnect passes nothing and so runs nothing. */
+    runOnce: string | null = null
   ) =>
     invoke<void>("pty_open", {
       terminalId,
@@ -98,6 +101,7 @@ export const ipc = {
       cols,
       rows,
       onData,
+      runOnce,
     }),
   ptyWrite: (terminalId: string, data: string) =>
     invoke<void>("pty_write", { terminalId, data }),
