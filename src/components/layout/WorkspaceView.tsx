@@ -26,6 +26,7 @@ import { useConnectionsStore } from "../../stores/connections";
 import { agentTooltip, effectiveStatus, hasClaude } from "../../lib/agentStatus";
 import { useAgentsStore } from "../../stores/agents";
 import { useTerminalsStore } from "../../stores/terminals";
+import { useBroadcastStore } from "../../stores/broadcast";
 import { ClaudeMark } from "../common/ClaudeMark";
 import { ClaudeSessionsDialog } from "../dialogs/ClaudeSessionsDialog";
 import { useWorkspacesStore } from "../../stores/workspaces";
@@ -65,6 +66,7 @@ interface Props {
 
 export function WorkspaceView({ workspace, visible }: Props) {
   const terminals = useTerminalsStore((s) => s.byWorkspace[workspace.id]);
+  const broadcastMembers = useBroadcastStore((s) => s.members);
   const statuses = useTerminalsStore((s) => s.statuses);
   const loadTerminals = useTerminalsStore((s) => s.load);
   const removeTerminal = useTerminalsStore((s) => s.remove);
@@ -332,6 +334,22 @@ export function WorkspaceView({ workspace, visible }: Props) {
       items: [
         { label: "Reconnect", onClick: () => reconnect(t.id) },
         { label: "Terminal settings…", onClick: () => setEditing(t) },
+        { separator: true, label: "" },
+        {
+          label: broadcastMembers.includes(t.id) ? "Remove from broadcast" : "Add to broadcast",
+          onClick: () => useBroadcastStore.getState().toggle(t.id),
+        },
+        ...((terminals ?? []).length > 1
+          ? [
+              {
+                label: `Broadcast to all ${(terminals ?? []).length} tabs here`,
+                onClick: () => useBroadcastStore.getState().set((terminals ?? []).map((x) => x.id)),
+              },
+            ]
+          : []),
+        ...(broadcastMembers.length
+          ? [{ label: "Stop broadcasting", onClick: () => useBroadcastStore.getState().stop() }]
+          : []),
         // Hidden entirely without Claude Code: an action that can only ever say
         // "nothing here" is worse than no action at all.
         ...(claudeInstalled
@@ -562,6 +580,13 @@ export function WorkspaceView({ workspace, visible }: Props) {
             renderValues.content = <TabTitle name={node.getName()} />;
             // Trailing, before the close button: the badge names the tab's
             // occupant, which reads after the title rather than ahead of it.
+            if (broadcastMembers.includes(id)) {
+              renderValues.buttons.push(
+                <span key="broadcast" className="broadcast-badge" title="Typing in any broadcast tab also types here">
+                  ⇉
+                </span>
+              );
+            }
             if (hasClaude(id, agents, heuristics)) {
               renderValues.buttons.push(
                 <ClaudeMark key="claude" title={hint ?? "Claude is open"} />

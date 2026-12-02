@@ -11,6 +11,7 @@ import { SpacePanel } from "./components/layout/SpacePanel";
 import { ModToasts } from "./components/dialogs/ModsSettings";
 import { useModsStore } from "./lib/mods";
 import { startSync } from "./lib/sync";
+import { BroadcastBar } from "./components/layout/BroadcastBar";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog, type SectionId } from "./components/dialogs/SettingsDialog";
 import { QuickSearch, useQuickSearchHotkey } from "./components/common/QuickSearch";
@@ -190,6 +191,7 @@ function App() {
           }}
         />
         <div className="main">
+          <BroadcastBar />
           <div className="workspace-area">
             {/* Each half has its own home for when it has nothing in front. The
                 open workspaces stay mounted underneath, hidden, so switching

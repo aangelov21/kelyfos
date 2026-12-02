@@ -17,6 +17,7 @@ import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { takeRunOnce, useTerminalsStore } from "../../stores/terminals";
+import { broadcastTargets } from "../../stores/broadcast";
 import { useWorkspacesStore } from "../../stores/workspaces";
 import type { TerminalStatus } from "../../lib/types";
 
@@ -380,6 +381,10 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
         return;
       }
       ipc.ptyWrite(terminalId, data).catch(() => {});
+      // Broadcast: the same bytes to the other members, as if typed there.
+      for (const other of broadcastTargets(terminalId)) {
+        ipc.ptyWrite(other, data).catch(() => {});
+      }
     });
 
     // Which terminal has the keyboard, so a command that fails in front of the
