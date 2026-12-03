@@ -67,6 +67,19 @@ pub fn local_err(e: std::io::Error) -> String {
     }
 }
 
+/// Why a file could not be written here. A refusal names the folder and what
+/// to do: the usual cause is a folder the system keeps for itself (`C:\`,
+/// `Program Files`), which the left side happily lists.
+fn write_err(target: &Path, e: std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::PermissionDenied {
+        let dir = target.parent().map(|p| p.display().to_string()).unwrap_or_default();
+        return format!(
+            "This computer does not let Kelyfos write in {dir}. Open one of your own folders on the left (Downloads, Desktop, a project) and copy again."
+        );
+    }
+    format!("{}: {}", target.display(), local_err(e))
+}
+
 /// Whether `name` can be one file's name here, as it is. Windows' rules are
 /// checked on every platform when `windows` says so, which is how the tests
 /// on macOS cover them.
@@ -268,10 +281,10 @@ pub fn download(
         }
         let target = item.rel.iter().fold(base.clone(), |p, n| p.join(n));
         if item.is_dir {
-            std::fs::create_dir_all(&target).map_err(|e| format!("{}: {}", target.display(), local_err(e)))?;
+            std::fs::create_dir_all(&target).map_err(|e| write_err(&target, e))?;
             continue;
         }
-        let mut file = std::fs::File::create(&target).map_err(|e| format!("{}: {}", target.display(), local_err(e)))?;
+        let mut file = std::fs::File::create(&target).map_err(|e| write_err(&target, e))?;
         let before = out.bytes;
         let copied = sftp
             .download(&item.src, &mut file, cancel, |d| progress(before + d, total))
@@ -363,6 +376,17 @@ mod tests {
 
         let _ = child.kill();
         let _ = std::fs::remove_dir_all(&work);
+    }
+
+    #[test]
+    fn a_refused_folder_says_where_to_go_instead() {
+        let target = Path::new("/").join("system").join("a.png");
+        let denied = write_err(&target, std::io::ErrorKind::PermissionDenied.into());
+        assert!(denied.starts_with("This computer does not let Kelyfos write in "), "{denied}");
+        assert!(denied.contains("system"), "{denied}");
+        assert!(denied.contains("Downloads"), "{denied}");
+        let other = write_err(&target, std::io::ErrorKind::NotFound.into());
+        assert!(other.ends_with("No such file or folder."), "{other}");
     }
 
     #[test]
