@@ -4,9 +4,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import logoUrl from "../../assets/kelyfos-logo.png";
 import { useSettingsStore } from "../../stores/settings";
 import { useWorkspacesStore } from "../../stores/workspaces";
-import { useHostFilesStore } from "../../stores/hostFiles";
-import { useTerminalsStore } from "../../stores/terminals";
-import { getWorkspace } from "../../lib/workspaceHandles";
 
 const platform = navigator.platform.toLowerCase();
 /** Only macOS overlays its window controls on the bar and needs room for them. */
@@ -37,26 +34,8 @@ function PanelButtons() {
   );
   const panel = useSettingsStore((s) => s.ui.spacePanel ?? null);
   const setUi = useSettingsStore((s) => s.setUi);
-  const mode = useWorkspacesStore((s) => s.mode);
-  const filesOpen = useHostFilesStore((s) => s.open);
-  if (mode === "hosts") {
-    // The host of the tab in front, when there is one; otherwise the panel
-    // opens on its host picker.
-    const toggleFiles = () => {
-      if (filesOpen) return useHostFilesStore.getState().close();
-      const tab = getWorkspace(activeId)?.activeTerminal() ?? null;
-      const def = activeId ? useTerminalsStore.getState().byWorkspace[activeId]?.find((t) => t.id === tab) : undefined;
-      const current = useHostFilesStore.getState().connectionId;
-      useHostFilesStore.getState().show(def?.connectionId ?? current);
-    };
-    return (
-      <div className="titlebar-panels">
-        <button className={filesOpen ? "active" : ""} onClick={toggleFiles} title="Browse a host's files">
-          Files
-        </button>
-      </div>
-    );
-  }
+  // A host's files are a tab of their own (the host's "Browse files"), not a
+  // panel here: a panel beside the terminals outlived the session it showed.
   if (!space) return null;
   const toggle = (k: "changes" | "files") => setUi({ spacePanel: panel === k ? null : k });
   return (

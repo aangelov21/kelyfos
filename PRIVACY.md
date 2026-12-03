@@ -30,7 +30,7 @@ macOS.
   plus any backups you export.
 - **`shell-integration/`, `claude-hook.ps1` or `claude-hook.sh`, `hooks.sock`,
   `mcp.sock` and `askpass.sock`** are helper files for the optional shell
-  integration, the Claude Code bridge and the Files panel's sign-in questions.
+  integration, the Claude Code bridge and the Files tab's sign-in questions.
 - **The web view's own cache** is kept by the system under the app's
   identifier, `io.github.aangelov21.kelyfos`.
 

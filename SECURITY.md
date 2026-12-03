@@ -31,16 +31,21 @@ Advanced → *Check for updates*.
   - Terminal links open only if they are `http` or `https`.
 - **Claude Code hook events** are parsed, matched to a live terminal and never
   executed.
-- **Host files** (the Files panel).
-  - Sign-in is OpenSSH's, as in a terminal. ssh's questions reach the panel
+- **Host files** (the Files tab).
+  - Sign-in is OpenSSH's, as in a terminal. ssh's questions reach the tab
     through `SSH_ASKPASS` with a per-session token; a question with any other
     token is never shown.
   - A saved password is given only at that host's exact OpenSSH password
     prompt, once per session. A new host key is always the user's to accept.
-  - The page never names a local file for the app to read. Uploads are bytes
-    the user dropped or picked, and a download is written only where the save
-    dialog says.
-  - Nothing deletes a folder's contents; only empty folders can be deleted.
+  - The tab's local side lists folders and copies files the page names, as
+    any file manager does. That grants the page nothing it lacked: it can
+    already type commands into a local terminal. It cannot rename or delete
+    local files.
+  - A name from the server is used here only if it is one plain file name on
+    this system (no `..`, no separators, no Windows device names); anything
+    else is skipped, never rewritten into another path.
+  - Nothing deletes a folder's contents on the server; only empty folders can
+    be deleted.
 - **Messages between agents** (off until you press Connect in Integrations).
   - An agent can reach only agents in a team with it, and only from a terminal
     that is open in Kelyfos right now.

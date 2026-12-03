@@ -47,7 +47,7 @@ own pull request.
   read only inside its folder; a space's ＋ opens a local terminal.
 - **Hosts**: "Make a key for me" (the password typed once, then never); saved
   passwords in the system keychain, typed only at ssh's own prompt for that
-  host; "Open files (sftp)"; broadcast typing to several tabs; a host's own
+  host; broadcast typing to several tabs; a host's own
   startup commands, with presets in its menu and a Presets dialog; a ⋯ menu for
   hosts.
 - **Sync**: hosts and snippets between computers through a folder you already
@@ -71,9 +71,10 @@ own pull request.
   find a host's keys even under hashed names, and remove stale ones (the old
   file is kept as known_hosts.old). From the hosts ⋯ menu, or "Host key…" on
   a host.
-- **Host files**: a file browser beside the terminals (list, upload, drop,
-  download, rename, new folder, delete), on OpenSSH's own sftp subsystem,
-  with ssh's password and host key questions asked in the panel.
+- **Host files**: a Files tab per host, this computer beside the server as in
+  Termius, copying files and whole folders both ways by drag, double-click or
+  button; on OpenSSH's own sftp subsystem, with ssh's password and host key
+  questions asked in the tab, and the session closed with the tab.
 - **Settings**: the basics first, everything else behind "Show all settings".
 - **CI**: every pull request and every merge runs `tsc`, the frontend build and
   `cargo test` on Windows and macOS (`.github/workflows/ci.yml`).

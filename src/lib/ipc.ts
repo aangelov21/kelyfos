@@ -2,7 +2,8 @@ import { invoke, type Channel } from "@tauri-apps/api/core";
 import type { PuttySession } from "./hostImport";
 import type {
   KnownHostsFile,
-  RemoteListing,
+  CopyResult,
+  FileListing,
   AgentSnapshot,
   ClaudeHealth,
   ClaudeTestResult,
@@ -76,14 +77,21 @@ export const ipc = {
   /** Lines OpenSSH matches for a host, hashed names included (ssh-keygen -F). */
   knownHostsFind: (host: string, port: number) => invoke<number[]>("known_hosts_find", { host, port }),
 
-  /** A host's Files panel: resolves once signed in, with the starting folder. */
+  /** A host's Files tab: resolves once signed in, with the starting folder. */
   filesOpen: (sessionId: string, connectionId: string) => invoke<string>("remote_files_open", { sessionId, connectionId }),
-  filesList: (sessionId: string, path: string) => invoke<RemoteListing>("remote_files_list", { sessionId, path }),
+  filesList: (sessionId: string, path: string) => invoke<FileListing>("remote_files_list", { sessionId, path }),
   filesMkdir: (sessionId: string, path: string) => invoke<void>("remote_files_mkdir", { sessionId, path }),
   filesRename: (sessionId: string, from: string, to: string) => invoke<void>("remote_files_rename", { sessionId, from, to }),
   filesDelete: (sessionId: string, path: string, isDir: boolean) => invoke<void>("remote_files_delete", { sessionId, path, isDir }),
-  filesDownload: (sessionId: string, transferId: string, remotePath: string, localPath: string) =>
-    invoke<number>("remote_files_download", { sessionId, transferId, remotePath, localPath }),
+  /** A file or folder here into a folder on the host. */
+  filesPut: (sessionId: string, transferId: string, localPath: string, remoteDir: string) =>
+    invoke<CopyResult>("remote_files_put", { sessionId, transferId, localPath, remoteDir }),
+  /** A file or folder on the host into a folder here. */
+  filesGet: (sessionId: string, transferId: string, remotePath: string, localDir: string) =>
+    invoke<CopyResult>("remote_files_get", { sessionId, transferId, remotePath, localDir }),
+  /** null is the home folder; "" the drives (Windows) or "/". */
+  localList: (path: string | null) => invoke<FileListing>("local_files_list", { path }),
+  localMkdir: (path: string) => invoke<void>("local_files_mkdir", { path }),
   filesUploadBegin: (sessionId: string, transferId: string, remotePath: string) =>
     invoke<void>("remote_files_upload_begin", { sessionId, transferId, remotePath }),
   /** Raw bytes, not JSON: the transfer id rides in a header. */

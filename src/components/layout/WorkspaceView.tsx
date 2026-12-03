@@ -19,6 +19,9 @@ import {
 } from "../../lib/dragConnection";
 import { getDraggedPreset, isPresetDrag } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
+import { openConnectionTerminal, openHostFiles } from "../../lib/openConnection";
+import { useFileTabsStore } from "../../stores/fileTabs";
+import { FilesView } from "../files/FilesView";
 import { terminalFromPreset } from "../../lib/openPreset";
 import { registerWorkspace } from "../../lib/workspaceHandles";
 import { spaceName } from "../../lib/spaces";
@@ -78,6 +81,12 @@ export function WorkspaceView({ workspace, visible }: Props) {
   const connections = useConnectionsStore((s) => s.connections);
   const tagColors = useSettingsStore((s) => s.tagColors);
   const saveLayout = useWorkspacesStore((s) => s.saveLayout);
+  const allFileTabs = useFileTabsStore((s) => s.tabs);
+  const fileTabs = useMemo(
+    () => allFileTabs.filter((t) => t.workspaceId === workspace.id),
+    [allFileTabs, workspace.id]
+  );
+  const closeFileTab = useFileTabsStore((s) => s.close);
 
   const setCwd = useTerminalsStore((s) => s.setCwd);
   const clearError = useTerminalsStore((s) => s.clearError);
@@ -122,6 +131,8 @@ export function WorkspaceView({ workspace, visible }: Props) {
 
   const tabName = (t: TerminalDef) =>
     t.title || connections.find((c) => c.id === t.connectionId)?.name || "Terminal";
+  const filesTabName = (connectionId: string) =>
+    `${connections.find((c) => c.id === connectionId)?.name ?? "Host"} · files`;
 
   /**
    * New terminals open as a full tab in the active tabset — splitting is left
@@ -129,8 +140,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
    * Note: ids declared in the layout JSON end up detached after
    * Model.fromJson normalization, so always target a live tabset node.
    */
-  const addTabForTerminal = (t: TerminalDef, select: boolean) => {
-    const json = { type: "tab", id: t.id, name: tabName(t), component: "terminal" };
+  const addTab = (json: { type: "tab"; id: string; name: string; component: string }, select: boolean) => {
     // A + button names its own tabset, which is not necessarily the focused
     // one; anything else lands in the active tabset as before.
     const requested = pendingTabsetRef.current
@@ -145,24 +155,31 @@ export function WorkspaceView({ workspace, visible }: Props) {
     model.doAction(Actions.addNode(json, target.getId(), DockLocation.CENTER, -1, select));
   };
 
-  // Keep layout in sync with terminal defs (prune deleted, add missing).
+  // Keep layout in sync with terminal defs and Files tabs (prune what
+  // neither owns, add what is missing). A Files tab left in a saved layout
+  // from the last run is pruned here: those last a session (stores/fileTabs).
   useEffect(() => {
     if (!terminals) return;
-    const ids = new Set(terminals.map((t) => t.id));
+    const ids = new Set([...terminals.map((t) => t.id), ...fileTabs.map((t) => t.id)]);
     const stale: string[] = [];
     model.visitNodes((node) => {
       if (node.getType() === "tab" && !ids.has(node.getId())) stale.push(node.getId());
     });
     stale.forEach((id) => model.doAction(Actions.deleteTab(id)));
     for (const t of terminals) {
-      if (!model.getNodeById(t.id)) addTabForTerminal(t, true);
+      if (!model.getNodeById(t.id))
+        addTab({ type: "tab", id: t.id, name: tabName(t), component: "terminal" }, true);
+    }
+    for (const f of fileTabs) {
+      if (!model.getNodeById(f.id))
+        addTab({ type: "tab", id: f.id, name: filesTabName(f.connectionId), component: "files" }, true);
     }
     if (stale.length > 0) {
       saveLayout(workspace.id, model.toJson());
       remeasureTabStrips();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [terminals, model]);
+  }, [terminals, fileTabs, model]);
 
   // Resolve ${VARS} in titles and apply them to the layout tabs.
   useEffect(() => {
@@ -183,12 +200,23 @@ export function WorkspaceView({ workspace, visible }: Props) {
         apply(raw);
       }
     }
+    for (const f of fileTabs) {
+      const node = model.getNodeById(f.id) as TabNode | undefined;
+      const name = filesTabName(f.connectionId);
+      if (node && node.getName() !== name) model.doAction(Actions.renameTab(f.id, name));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [terminals, connections, model]);
+  }, [terminals, fileTabs, connections, model]);
 
   if (import.meta.env.DEV) (window as any).__model = model;
 
   const factory = (node: TabNode) => {
+    if (node.getComponent() === "files") {
+      const f = fileTabs.find((t) => t.id === node.getId());
+      const c = f && connections.find((x) => x.id === f.connectionId);
+      if (!c) return <div className="empty-state">This host is no longer saved.</div>;
+      return <FilesView connection={c} />;
+    }
     const terminal = terminals?.find((t) => t.id === node.getId());
     if (!terminal) return <div className="empty-state">Terminal not found</div>;
     return <TerminalPane terminal={terminal} />;
@@ -326,6 +354,21 @@ export function WorkspaceView({ workspace, visible }: Props) {
   /** Right-clicking a tab exposes the per-terminal actions. */
   const tabContextMenu: NodeMouseEvent = (node, event) => {
     if (node.getType() !== "tab") return;
+    const files = fileTabs.find((x) => x.id === node.getId());
+    if (files) {
+      const c = connections.find((x) => x.id === files.connectionId);
+      event.preventDefault();
+      setMenu({
+        x: event.clientX,
+        y: event.clientY,
+        items: [
+          ...(c ? [{ label: `Open a terminal on ${c.name}`, onClick: () => openConnectionTerminal(c) }] : []),
+          { separator: true, label: "" },
+          { label: "Close files", danger: true, onClick: () => closeFileTab(files.id) },
+        ],
+      });
+      return;
+    }
     const t = terminals?.find((x) => x.id === node.getId());
     if (!t) return;
     // "Close others" acts on the pane the tab lives in, not the whole
@@ -336,6 +379,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
         .map((c) => c.getId())
     );
     const siblings = (terminals ?? []).filter((x) => siblingIds.has(x.id));
+    const sshHost = t.connectionId ? connections.find((c) => c.id === t.connectionId) : undefined;
     event.preventDefault();
     setMenu({
       x: event.clientX,
@@ -343,6 +387,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
       items: [
         { label: "Reconnect", onClick: () => reconnect(t.id) },
         { label: "Terminal settings…", onClick: () => setEditing(t) },
+        ...(sshHost ? [{ label: "Browse files (SFTP)", onClick: () => openHostFiles(sshHost) }] : []),
         { separator: true, label: "" },
         {
           label: broadcastMembers.includes(t.id) ? "Remove from broadcast" : "Add to broadcast",
@@ -471,6 +516,12 @@ export function WorkspaceView({ workspace, visible }: Props) {
         // opened) still leaves a selected tab to close in the first pane.
         const selected = (model.getActiveTabset() ?? model.getFirstTabSet())
           ?.getSelectedNode() as TabNode | undefined;
+        const files = fileTabs.find((x) => x.id === selected?.getId());
+        if (files) {
+          closeFileTab(files.id);
+          remeasureTabStrips();
+          return true;
+        }
         const t = terminals?.find((x) => x.id === selected?.getId());
         if (!t) return false;
         // Same reason as the context menu: the store owns removal, a bare
@@ -486,6 +537,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
     if (action.type === Actions.DELETE_TAB) {
       const t = terminals?.find((x) => x.id === action.data.node);
       if (t) removeTerminal(t);
+      if (fileTabs.some((x) => x.id === action.data.node)) closeFileTab(action.data.node);
       remeasureTabStrips();
     }
     // Looking at the tab is what the error dot was waiting for. It reports
@@ -511,7 +563,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
         display: visible ? "block" : "none",
       }}
     >
-      {(!terminals || terminals.length === 0) && (
+      {(!terminals || terminals.length + fileTabs.length === 0) && (
         <div
           className={`empty-state${dropTarget ? " drop-target" : ""}`}
           onDragOver={(e) => {
@@ -554,7 +606,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
           )}
         </div>
       )}
-      {terminals && terminals.length > 0 && (
+      {terminals && terminals.length + fileTabs.length > 0 && (
         <Layout
           model={model}
           factory={factory}
@@ -576,6 +628,22 @@ export function WorkspaceView({ workspace, visible }: Props) {
           }}
           onRenderTab={(node, renderValues) => {
             const id = node.getId();
+            const files = fileTabs.find((x) => x.id === id);
+            if (files) {
+              const tag = connections.find((c) => c.id === files.connectionId)?.tags[0];
+              renderValues.leading = (
+                <span className="tab-leading">
+                  <span className="tab-files-icon" title="Files">
+                    <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M1.5 3.5h4l1.5 1.5h7.5v8h-13z" fill="currentColor" />
+                    </svg>
+                  </span>
+                  {tag && <span className="tab-tag" style={{ background: tagColor(tag, tagColors) }} title={tag} />}
+                </span>
+              );
+              renderValues.content = <TabTitle name={node.getName()} />;
+              return;
+            }
             const status = effectiveStatus(id, statuses[id]?.status ?? "idle", {
               agents,
               heuristics,

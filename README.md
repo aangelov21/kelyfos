@@ -146,21 +146,34 @@ Disconnect runs `claude mcp remove`. By hand: `claude mcp remove kelyfos-agents
 
 ## Host files
 
-**Files** in the title bar (hosts mode), or **Browse files** on a host's menu,
-opens a panel beside the terminals: folders, upload (the button, or drop files
-on the panel), download, rename, new folder, delete.
+The folder button on a host (shown on hover), **Browse files (SFTP)** on its
+menu, or on its terminal tab's menu, opens the host's files in a tab of their
+own: this computer on the left, the host on the right, as in Termius or
+WinSCP.
 
+- Drag from one side to the other, double-click a file, or select and press
+  **Upload →** / **← Download**: files and whole folders are copied into the
+  folder open on the other side, one copy at a time, with progress and
+  Cancel. Nothing is replaced without asking first. Files dropped from the
+  system's file manager onto the host side are uploaded too.
+- On the host side: new folder, rename, delete (folders only when empty). On
+  this computer's side: new folder only; renaming and deleting are your file
+  manager's job.
+- Ctrl/Shift-click to select several, Enter to open, Backspace to go up, F5 to
+  read again, F2 to rename and Delete to delete on the host side.
+- Each side opens where you last left it, the host's side per host.
 - It is OpenSSH's `ssh -s … sftp`, so a host signs in exactly as its terminal
   does: keys, agent, `~/.ssh/config`, jump hosts, known_hosts. Kelyfos speaks
   only the SFTP file protocol over that process.
 - ssh's questions (a password, a key's passphrase, a new host key) appear in
-  the panel, through `SSH_ASKPASS`. A saved password is given only at that
+  the tab, through `SSH_ASKPASS`. A saved password is given only at that
   host's exact password prompt, once per session; the host key question is
   always yours.
-- Folders are deleted only when empty, and transfers are file by file. Whole
-  folders go through the terminal beside it (`scp -r`, `rsync`).
-- **Open sftp prompt** on the same menu is still there for OpenSSH's own
-  interactive `sftp`.
+- Closing the tab ends the session. Files tabs are not restored at the next
+  launch, so nothing connects (or asks for a password) before you ask it to.
+- A copy of more than 50,000 files and folders is refused; use `rsync` or
+  `scp -r` in a terminal for that. Links to folders are skipped, and so is a
+  name from the server that cannot be a file name here (`a:b` on Windows).
 
 ## Backups
 

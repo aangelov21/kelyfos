@@ -65,13 +65,17 @@ reconnect. The app implements no part of connecting, so before
 adding anything to that path, answer "why can't `ssh` do this?" There is no
 in-process SSH client; anything in `docs/PLAN.md` about `russh` is history.
 
-The Files panel (`modules/remote_files`) follows the same rule from the other
-side: it starts `ssh -s user@host sftp` (`sftp_subsystem_args`) and speaks only
-the SFTP file protocol over that process's pipes (`sftp.rs`, tested against
-OpenSSH's own `sftp-server`). ssh has no screen there, so it runs with
-`SSH_ASKPASS` pointing at this binary; `main.rs` branches on `KELYFOS_ASKPASS`
-and `askpass.rs` shows the question in the panel. Helper modes reach the
-running app through `modules/endpoint` (one JSON line each way).
+The Files tab (`modules/remote_files`, `components/files/FilesView.tsx`)
+follows the same rule from the other side: it starts `ssh -s user@host sftp`
+(`sftp_subsystem_args`) and speaks only the SFTP file protocol over that
+process's pipes (`sftp.rs`, tested against OpenSSH's own `sftp-server`). ssh
+has no screen there, so it runs with `SSH_ASKPASS` pointing at this binary;
+`main.rs` branches on `KELYFOS_ASKPASS` and `askpass.rs` shows the question in
+the tab. Copies of whole folders, both ways, are `copy.rs`; the local side's
+listing is `local.rs`. Files tabs are not terminals: they live in
+`stores/fileTabs` for the session only, and WorkspaceView keeps them in the
+layout beside the terminal tabs. Helper modes reach the running app through
+`modules/endpoint` (one JSON line each way).
 
 ### Storage and migrations
 

@@ -3618,30 +3618,86 @@ textarea.agent-message {
   font-size: 12px;
 }
 
-/* ---------- Host files (HostFilesPanel) ---------- */
+/* ---------- Files tab (components/files/FilesView) ---------- */
 
-.host-files .space-panel-tabs {
-  gap: 8px;
+.files-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
 }
 
-.host-files-picker {
+.files-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.files-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.files-pane + .files-pane {
+  border-left: 1px solid var(--border);
+}
+
+.files-pane.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.files-pane:hover .scroll-thumb {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.files-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.files-pane-title {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-.host-files-picker.select-trigger,
-.host-files .host-files-picker {
-  height: 30px;
+.files-tools {
+  display: flex;
+  gap: 6px;
 }
 
-.host-files-bar {
+.files-tools .btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.files-bar {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px 4px;
+  padding: 8px 10px 6px;
 }
 
-.host-files-bar .space-panel-refresh:disabled {
+.files-bar .space-panel-refresh:disabled {
   opacity: 0.35;
   cursor: default;
 }
@@ -3653,20 +3709,10 @@ textarea.agent-message {
   font-size: 12px;
 }
 
-.host-files input.host-files-path,
+.files-view input.host-files-path,
 .host-files-inline input,
 .host-files-prompt input {
   height: 30px;
-}
-
-.host-files-actions {
-  display: flex;
-  gap: 6px;
-  padding: 4px 10px 8px;
-}
-
-.host-files-actions .btn {
-  flex: 1;
 }
 
 .host-files-inline,
@@ -3699,46 +3745,84 @@ textarea.agent-message {
   overflow-wrap: anywhere;
 }
 
-.file-row.host-file {
-  padding-right: 10px;
+.files-message {
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
-.file-row.host-file .file-name,
-.file-row.host-file .file-dir {
+.files-cols {
+  display: flex;
+  gap: 8px;
+  padding: 4px 12px 4px 34px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.files-cols span:first-child {
+  flex: 1;
+}
+
+.files-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.file-row.files-row {
+  padding: 3px 12px;
+  user-select: none;
+}
+
+.file-row.files-row .file-name,
+.file-row.files-row .file-dir {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.files-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  color: var(--text-muted);
+}
+
+.files-icon.dir {
+  color: var(--accent);
+}
+
 .file-row.selected {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.files-list:focus-within .file-row.selected {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .file-row.hidden-file {
   color: var(--text-muted);
 }
 
-.host-file-size,
-.host-file-date {
+.files-size,
+.files-date {
   flex: none;
   color: var(--text-muted);
   font-size: 11px;
   text-align: right;
 }
 
-.host-file-size {
-  width: 52px;
+.files-size {
+  width: 64px;
 }
 
-.host-file-date {
-  width: 74px;
-}
-
-.space-panel-body.dropping {
-  outline: 2px dashed var(--accent);
-  outline-offset: -6px;
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
+.files-date {
+  width: 120px;
 }
 
 .host-files-transfers {
@@ -3747,6 +3831,7 @@ textarea.agent-message {
   overflow-y: auto;
   border-top: 1px solid var(--border);
   padding: 6px 0;
+  background: var(--bg-panel);
 }
 
 .host-transfer {
@@ -3773,6 +3858,10 @@ textarea.agent-message {
 
 .host-transfer-state {
   flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 
@@ -3802,6 +3891,49 @@ textarea.agent-message {
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+/* The tab's glyph where a terminal's status dot would be. */
+.tab-files-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+/* A host row's way to its files, shown on hover beside the click that opens
+   its terminal. Laid over the row's end rather than beside it, so the address
+   keeps its width while the button is hidden. */
+.sidebar-item.host-item {
+  position: relative;
+}
+
+.host-files-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.host-item:hover .host-files-btn,
+.host-files-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.host-files-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
 }
 
 /* ---------- Mods ---------- */

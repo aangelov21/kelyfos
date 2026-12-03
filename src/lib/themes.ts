@@ -317,6 +317,10 @@ export interface UiSettings {
   syncFolder?: string;
   /** Settings shows every option, not only the basics. */
   settingsShowAll?: boolean;
+  /** Where the Files tab's side for this computer was last left. */
+  filesLocalDir?: string;
+  /** And the host's side, per host id. */
+  filesRemoteDirs?: Record<string, string>;
 }
 
 export const defaultUiSettings: UiSettings = {

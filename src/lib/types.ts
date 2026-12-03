@@ -142,20 +142,35 @@ export interface KnownHostsFile {
 }
 
 /** A file or folder on a host, from the Files panel (modules/remote_files). */
-export interface RemoteEntry {
+/** One row on either side of the Files tab (modules/remote_files). */
+export interface FileEntry {
   name: string;
   path: string;
   isDir: boolean;
   isLink: boolean;
+  /** Dot files, and on Windows files marked hidden. */
+  hidden: boolean;
   size: number | null;
   /** Seconds since 1970. */
   modified: number | null;
 }
 
-export interface RemoteListing {
+export interface FileListing {
   path: string;
-  entries: RemoteEntry[];
+  /** Where "up" goes; null at the top. "" on Windows is the list of drives. */
+  parent: string | null;
+  entries: FileEntry[];
   truncated: boolean;
+}
+
+/** What a copy between this computer and a host did. */
+export interface CopyResult {
+  bytes: number;
+  files: number;
+  /** Paths left out (links to folders, names this side cannot use), the
+   *  first few of `skippedCount`. */
+  skipped: string[];
+  skippedCount: number;
 }
 
 /** One of ssh's questions during a Files session (askpass.rs). */

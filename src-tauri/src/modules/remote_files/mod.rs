@@ -1,16 +1,21 @@
-//! The Files panel for a host: browse, upload, download.
+//! The Files tab for a host: this computer on one side, the host on the
+//! other, and copies between them.
 //!
-//! Each panel is one session: OpenSSH's `ssh -s … sftp` for that host (the
+//! Each tab is one session: OpenSSH's `ssh -s … sftp` for that host (the
 //! same sign-in, keys, jump hosts and known_hosts as its terminal), with this
 //! module speaking the SFTP file protocol over the process's stdin and stdout
 //! (sftp.rs). Nothing about connecting is reimplemented. ssh's questions
-//! (passwords, passphrases, host keys) come to the panel through askpass.rs.
+//! (passwords, passphrases, host keys) come to the tab through askpass.rs.
 //!
-//! The web view never names a local file to read: uploads arrive as bytes the
-//! user dropped or picked, and a download is written only to the path the
-//! save dialog returned.
+//! The local side names local paths, as any file manager does (local.rs,
+//! copy.rs). That is no wider than what the web view could already do: it
+//! types into local terminals. Files dropped from the system's file manager
+//! still arrive as bytes (`remote_files_upload_*`), since a drop carries no
+//! path.
 
 pub mod askpass;
+pub mod copy;
+pub mod local;
 pub mod sftp;
 
 use std::collections::HashMap;
@@ -62,16 +67,20 @@ struct Upload {
 pub struct RemoteFiles {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     uploads: Mutex<HashMap<String, Upload>>,
-    downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Copies running, by transfer id, each with its Cancel flag.
+    copies: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
+/// One row on either side of the Files tab.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RemoteEntry {
+pub struct FileEntry {
     name: String,
     path: String,
     is_dir: bool,
     is_link: bool,
+    /// Dot files, and on Windows files marked hidden: shown, but dimmed.
+    hidden: bool,
     size: Option<u64>,
     /// Seconds since 1970.
     modified: Option<u32>,
@@ -79,10 +88,30 @@ pub struct RemoteEntry {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RemoteListing {
+pub struct FileListing {
     path: String,
-    entries: Vec<RemoteEntry>,
+    /// Where "up" goes; None at the top.
+    parent: Option<String>,
+    entries: Vec<FileEntry>,
     truncated: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyResult {
+    bytes: u64,
+    files: u64,
+    skipped: Vec<String>,
+    skipped_count: usize,
+}
+
+/// Up one folder on the server; None at "/".
+fn parent_of(path: &str) -> Option<String> {
+    if path == "/" {
+        return None;
+    }
+    let up = path.trim_end_matches('/').rsplit_once('/').map_or("", |(a, _)| a);
+    Some(if up.is_empty() { "/".into() } else { up.into() })
 }
 
 fn check_path(p: &str) -> Result<(), String> {
@@ -100,7 +129,7 @@ fn session(app: &AppHandle, id: &str) -> Result<Arc<Session>, String> {
         .unwrap()
         .get(id)
         .cloned()
-        .ok_or_else(|| "This files session is closed. Reopen the panel.".to_string())
+        .ok_or_else(|| "This files session is closed. Reopen the tab.".to_string())
 }
 
 fn close_session(app: &AppHandle, id: &str) {
@@ -231,14 +260,14 @@ pub fn remote_files_open(app: AppHandle, session_id: String, connection_id: Stri
 }
 
 #[tauri::command(async)]
-pub fn remote_files_list(app: AppHandle, session_id: String, path: String) -> Result<RemoteListing, String> {
+pub fn remote_files_list(app: AppHandle, session_id: String, path: String) -> Result<FileListing, String> {
     check_path(&path)?;
     let s = session(&app, &session_id)?;
     let sftp = s.sftp()?;
     let path = sftp.realpath(&path)?;
     let (entries, truncated) = sftp.read_dir(&path)?;
     let mut lookups = 0;
-    let mut out: Vec<RemoteEntry> = entries
+    let mut out: Vec<FileEntry> = entries
         .into_iter()
         .map(|e| {
             let full = sftp::join(&path, &e.name);
@@ -248,7 +277,8 @@ pub fn remote_files_list(app: AppHandle, session_id: String, path: String) -> Re
                 lookups += 1;
                 is_dir = sftp.stat(&full).map(|a| a.is_dir()).unwrap_or(false);
             }
-            RemoteEntry {
+            FileEntry {
+                hidden: e.name.starts_with('.'),
                 name: e.name,
                 path: full,
                 is_dir,
@@ -259,7 +289,7 @@ pub fn remote_files_list(app: AppHandle, session_id: String, path: String) -> Re
         })
         .collect();
     out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    Ok(RemoteListing { path, entries: out, truncated })
+    Ok(FileListing { parent: parent_of(&path), path, entries: out, truncated })
 }
 
 #[tauri::command(async)]
@@ -295,45 +325,63 @@ pub fn remote_files_delete(app: AppHandle, session_id: String, path: String, is_
     })
 }
 
-/// Copy a remote file to the path the save dialog returned. Progress goes out
-/// as `files:progress` at most ten times a second.
+/// Run one copy under `transfer_id`, so Cancel can reach it, sending
+/// `files:progress` at most ten times a second.
+fn run_copy(
+    app: &AppHandle,
+    transfer_id: &str,
+    copy: impl FnOnce(&AtomicBool, &mut dyn FnMut(u64, u64)) -> Result<copy::Outcome, String>,
+) -> Result<CopyResult, String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let state = app.state::<RemoteFiles>();
+    state.copies.lock().unwrap().insert(transfer_id.to_string(), cancel.clone());
+    let mut last = Instant::now();
+    let result = copy(&cancel, &mut |done, total| {
+        if last.elapsed() >= Duration::from_millis(100) {
+            last = Instant::now();
+            let _ = app.emit("files:progress", json!({ "transferId": transfer_id, "done": done, "total": total }));
+        }
+    });
+    state.copies.lock().unwrap().remove(transfer_id);
+    result.map(|o| CopyResult { bytes: o.bytes, files: o.files, skipped: o.skipped, skipped_count: o.skipped_count })
+}
+
+/// Copy a file or folder on this computer into a folder on the host.
 #[tauri::command(async)]
-pub fn remote_files_download(
+pub fn remote_files_put(
+    app: AppHandle,
+    session_id: String,
+    transfer_id: String,
+    local_path: String,
+    remote_dir: String,
+) -> Result<CopyResult, String> {
+    check_path(&remote_dir)?;
+    let local = std::path::PathBuf::from(&local_path);
+    if !local.is_absolute() {
+        return Err("That is not a file on this computer.".into());
+    }
+    let s = session(&app, &session_id)?;
+    let sftp = s.sftp()?;
+    run_copy(&app, &transfer_id, |cancel, progress| copy::upload(sftp, &local, &remote_dir, cancel, progress))
+}
+
+/// Copy a file or folder on the host into a folder on this computer.
+#[tauri::command(async)]
+pub fn remote_files_get(
     app: AppHandle,
     session_id: String,
     transfer_id: String,
     remote_path: String,
-    local_path: String,
-) -> Result<u64, String> {
+    local_dir: String,
+) -> Result<CopyResult, String> {
     check_path(&remote_path)?;
-    if !std::path::Path::new(&local_path).is_absolute() {
-        return Err("Pick where to save the file.".into());
+    let dir = std::path::PathBuf::from(&local_dir);
+    if !dir.is_absolute() || !dir.is_dir() {
+        return Err("Pick a folder on this computer to copy into.".into());
     }
     let s = session(&app, &session_id)?;
     let sftp = s.sftp()?;
-    let total = sftp.stat(&remote_path).ok().and_then(|a| a.size);
-    let cancel = Arc::new(AtomicBool::new(false));
-    let state = app.state::<RemoteFiles>();
-    state.downloads.lock().unwrap().insert(transfer_id.clone(), cancel.clone());
-
-    let result = (|| {
-        let mut file = std::fs::File::create(&local_path).map_err(|e| format!("Could not save there: {e}."))?;
-        let mut last = Instant::now();
-        let n = sftp.download(&remote_path, &mut file, &cancel, |done| {
-            if last.elapsed() >= Duration::from_millis(100) {
-                last = Instant::now();
-                let _ = app.emit("files:progress", json!({ "transferId": transfer_id, "done": done, "total": total }));
-            }
-        })?;
-        file.sync_all().map_err(|e| format!("Could not save there: {e}."))?;
-        Ok(n)
-    })();
-    state.downloads.lock().unwrap().remove(&transfer_id);
-    if result.is_err() {
-        // A half-written file looks like a whole one later.
-        let _ = std::fs::remove_file(&local_path);
-    }
-    result
+    run_copy(&app, &transfer_id, |cancel, progress| copy::download(sftp, &remote_path, &dir, cancel, progress))
 }
 
 /// Open a remote file for an upload; the bytes follow in chunks.
@@ -399,12 +447,13 @@ pub fn remote_files_upload_end(app: AppHandle, transfer_id: String) -> Result<()
     u.session.sftp()?.close(&u.handle)
 }
 
-/// Stop a transfer. A download stops at its next chunk and its file is
-/// removed; an upload's partial file on the server is removed too.
+/// Stop a transfer. A copy stops at its next chunk and the file it was
+/// writing is removed (what it finished stays); a dropped file's partial
+/// upload is removed too.
 #[tauri::command(async)]
 pub fn remote_files_cancel(app: AppHandle, transfer_id: String) {
     let state = app.state::<RemoteFiles>();
-    if let Some(flag) = state.downloads.lock().unwrap().get(&transfer_id) {
+    if let Some(flag) = state.copies.lock().unwrap().get(&transfer_id) {
         flag.store(true, Ordering::Relaxed);
     }
     let upload = state.uploads.lock().unwrap().remove(&transfer_id);
@@ -437,6 +486,14 @@ mod tests {
             Some("This server does not offer file access (SFTP).".into())
         );
         assert_eq!(reason(&lines(&["Warning: only a warning"])), None);
+    }
+
+    #[test]
+    fn up_from_a_server_path() {
+        assert_eq!(parent_of("/"), None);
+        assert_eq!(parent_of("/srv").as_deref(), Some("/"));
+        assert_eq!(parent_of("/srv/www/").as_deref(), Some("/srv"));
+        assert_eq!(parent_of("/C:/Users").as_deref(), Some("/C:"));
     }
 
     #[test]
