@@ -1,5 +1,6 @@
 import type { Connection, Workspace } from "./types";
 import { emptyConnection, useConnectionsStore } from "../stores/connections";
+import { useFileTabsStore } from "../stores/fileTabs";
 import { setRunOnce, takeRunOnce, useTerminalsStore } from "../stores/terminals";
 import { useWorkspacesStore } from "../stores/workspaces";
 import { getWorkspace, whenWorkspaceReady } from "./workspaceHandles";
@@ -182,10 +183,21 @@ export async function quickConnect(target: QuickTarget) {
 }
 
 /**
- * The host's files, in a tab: OpenSSH's sftp with the host's own sign-in, key
- * and jump hosts. A prompt rather than a file browser, and that is the point of
- * this step: it works today with nothing new between Kelyfos and the server.
+ * The host's files beside this computer's, in a tab of the hosts area. Like
+ * a click on the host, it goes to the tab already open for it rather than
+ * stacking a second session; closing the tab ends the session.
  */
-export function openHostFiles(c: Connection) {
-  return openTerminalIn(c, { title: `${c.name} · files`, shell: "sftp" });
+export async function openHostFiles(c: Connection) {
+  const ws = await hostsArea();
+  const existing = useFileTabsStore.getState().tabs.find((t) => t.connectionId === c.id && t.workspaceId === ws.id);
+  const id = existing?.id ?? crypto.randomUUID();
+  if (!existing) useFileTabsStore.getState().add({ id, workspaceId: ws.id, connectionId: c.id });
+  const wsState = useWorkspacesStore.getState();
+  if (wsState.activeId !== ws.id) wsState.open(ws.id);
+  // A new tab is selected as it is added; an existing one is brought forward.
+  if (existing) {
+    const handle = getWorkspace(ws.id);
+    if (handle) handle.focusTerminal(id);
+    else whenWorkspaceReady(ws.id, (h) => h.focusTerminal(id));
+  }
 }

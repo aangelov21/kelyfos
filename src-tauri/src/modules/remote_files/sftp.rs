@@ -208,6 +208,10 @@ impl Attrs {
     pub fn is_link(&self) -> bool {
         self.file_type() == Some(0o120000)
     }
+    /// A regular file, or one the server gave no type for.
+    pub fn is_file(&self) -> bool {
+        matches!(self.file_type(), Some(0o100000) | None)
+    }
 }
 
 pub struct Entry {
@@ -534,6 +538,62 @@ impl Sftp {
         }
         Ok(())
     }
+
+    /// Copy everything `input` has into an open file, `progress` told the
+    /// bytes the server has confirmed.
+    ///
+    /// The window stays full for the whole file rather than draining every
+    /// call, as `write_at` does: a local file is read here, so nothing paces
+    /// the writes but the server's replies, and with 32 × 32 KiB in flight a
+    /// link with 50 ms of latency still moves about 20 MB/s.
+    pub fn upload<R: Read>(
+        &self,
+        handle: &[u8],
+        input: &mut R,
+        cancel: &AtomicBool,
+        mut progress: impl FnMut(u64),
+    ) -> Result<u64, String> {
+        let mut queue: VecDeque<(usize, mpsc::Receiver<Reply>)> = VecDeque::new();
+        let mut buf = vec![0u8; CHUNK];
+        let mut offset = 0u64;
+        let mut done = 0u64;
+        let mut eof = false;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(CANCELLED.to_string());
+            }
+            while !eof && queue.len() < IN_FLIGHT {
+                let n = read_full(input, &mut buf).map_err(|e| format!("Could not read the file here: {e}."))?;
+                if n == 0 {
+                    eof = true;
+                    break;
+                }
+                let piece = &buf[..n];
+                let rx = self.send(FXP_WRITE, |p| p.bytes(handle).u64(offset).bytes(piece))?;
+                queue.push_back((n, rx));
+                offset += n as u64;
+            }
+            let Some((n, rx)) = queue.pop_front() else { break };
+            status(&Self::wait(rx)?)?;
+            done += n as u64;
+            progress(done);
+        }
+        Ok(done)
+    }
+}
+
+/// Fill `buf` unless the input ends first; 0 only at the end.
+fn read_full<R: Read>(input: &mut R, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut n = 0;
+    while n < buf.len() {
+        match input.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(n)
 }
 
 /// `dir` and `name` joined the way the server's paths are, with "/".
@@ -546,7 +606,7 @@ pub fn join(dir: &str, name: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// OpenSSH's own server for the protocol, run directly on pipes: the same
@@ -567,7 +627,7 @@ mod tests {
 
     /// The client, the server process, and the lock that keeps other tests'
     /// children apart from this one (process::TEST_CHILDREN).
-    fn connect() -> Option<(Sftp, std::process::Child, std::sync::MutexGuard<'static, ()>)> {
+    pub(crate) fn connect() -> Option<(Sftp, std::process::Child, std::sync::MutexGuard<'static, ()>)> {
         let mut cmd = server()?;
         let guard = crate::modules::process::TEST_CHILDREN.lock().unwrap_or_else(|e| e.into_inner());
         let mut child = cmd
@@ -583,7 +643,7 @@ mod tests {
 
     /// A path the server understands for a local folder: forward slashes, and
     /// on Windows a leading slash before the drive, as Win32-OpenSSH expects.
-    fn remote(p: &std::path::Path) -> String {
+    pub(crate) fn remote(p: &std::path::Path) -> String {
         let s = p.to_string_lossy().replace('\\', "/");
         if cfg!(windows) {
             format!("/{s}")
@@ -655,6 +715,16 @@ mod tests {
         let mut out = std::io::Cursor::new(Vec::new());
         assert_eq!(sftp.download(&join(&base, "empty"), &mut out, &AtomicBool::new(false), |_| {}).unwrap(), 0);
 
+        // The streaming upload, from a reader, lands the same bytes.
+        let handle = sftp.create(&join(&base, "streamed.bin")).unwrap();
+        let mut last = 0;
+        let n = sftp
+            .upload(&handle, &mut std::io::Cursor::new(&data), &AtomicBool::new(false), |d| last = d)
+            .unwrap();
+        sftp.close(&handle).unwrap();
+        assert_eq!((n as usize, last as usize), (data.len(), data.len()));
+        assert_eq!(std::fs::read(dir.join("streamed.bin")).unwrap(), data);
+
         let cancelled = sftp.download(&join(&base, "big.bin"), &mut std::io::Cursor::new(Vec::new()), &AtomicBool::new(true), |_| {});
         assert_eq!(cancelled.unwrap_err(), CANCELLED);
         // The session is still usable after a cancelled transfer.
@@ -684,7 +754,7 @@ mod tests {
         assert!(!sftp.is_alive());
     }
 
-    fn tempdir(tag: &str) -> std::path::PathBuf {
+    pub(crate) fn tempdir(tag: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!("kelyfos-sftp-{tag}-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&d).unwrap();
         d

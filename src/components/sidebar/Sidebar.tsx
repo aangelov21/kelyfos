@@ -27,7 +27,6 @@ import {
 import { useBranches } from "../../lib/useBranches";
 import { getWorkspace, whenWorkspaceReady } from "../../lib/workspaceHandles";
 import { useSnippetsStore } from "../../stores/snippets";
-import { useHostFilesStore } from "../../stores/hostFiles";
 import { useAgentMessagesStore } from "../../stores/agentMessages";
 import { AgentMessageDialog } from "../dialogs/AgentMessageDialog";
 import { TeamDialog } from "../dialogs/TeamDialog";
@@ -466,8 +465,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       items: [
         { label: "Connect", onClick: () => goToConnection(c) },
         { label: "Open new session", onClick: () => openConnectionTerminal(c) },
-        { label: "Browse files", onClick: () => useHostFilesStore.getState().show(c.id) },
-        { label: "Open sftp prompt", onClick: () => openHostFiles(c) },
+        { label: "Browse files (SFTP)", onClick: () => openHostFiles(c) },
         // This host's presets, by name: what the Presets list was mostly for.
         ...presets
           .filter((p) => p.connectionId === c.id)
@@ -1142,6 +1140,21 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
                     <span className="host-address">{hostLine(c, connections)}</span>
                   </span>
                   {open && <span className={`status-dot ${open.status}`} />}
+                  {/* The other way into a host, beside the click that opens
+                      its terminal: its files, in a tab of their own. */}
+                  <button
+                    className="host-files-btn"
+                    title="Browse files (SFTP)"
+                    draggable={false}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openHostFiles(c);
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M1.5 3.5h4l1.5 1.5h7.5v8h-13z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+                    </svg>
+                  </button>
                 </div>
               );
             })}

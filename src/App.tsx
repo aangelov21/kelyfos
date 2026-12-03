@@ -8,8 +8,6 @@ import { TitleBar } from "./components/layout/TitleBar";
 import { HomeView } from "./components/layout/HomeView";
 import { SpacesHome } from "./components/layout/SpacesHome";
 import { SpacePanel } from "./components/layout/SpacePanel";
-import { HostFilesPanel } from "./components/layout/HostFilesPanel";
-import { useHostFilesStore } from "./stores/hostFiles";
 import { ModToasts } from "./components/dialogs/ModsSettings";
 import { useModsStore } from "./lib/mods";
 import { startSync } from "./lib/sync";
@@ -123,7 +121,6 @@ function App() {
   const openIds = useWorkspacesStore((s) => s.openIds);
   const activeId = useWorkspacesStore((s) => s.activeId);
   const mode = useWorkspacesStore((s) => s.mode);
-  const hostFilesOpen = useHostFilesStore((s) => s.open);
   const spacePanel = useSettingsStore((s) => s.ui.spacePanel ?? null);
   const setUi = useSettingsStore((s) => s.setUi);
   // The panel belongs to a space with a folder; the hosts area has none.
@@ -213,7 +210,6 @@ function App() {
               return <WorkspaceView key={id} workspace={w} visible={id === activeId} />;
             })}
           </div>
-          {mode === "hosts" && hostFilesOpen && <HostFilesPanel />}
           {activeSpace && spacePanel && (
             <SpacePanel
               key={activeSpace.id}
