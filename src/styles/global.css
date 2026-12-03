@@ -3837,10 +3837,21 @@ textarea.agent-message {
 .host-transfer {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 4px 12px;
   font-size: 12px;
+}
+
+/* Why a copy failed, in full, under its row: the reason usually says what to
+   do next, so it is not cut to fit beside the name. */
+.host-transfer-error {
+  flex-basis: 100%;
+  padding-left: 18px;
+  color: var(--status-error, #e06c75);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .host-transfer-dir {

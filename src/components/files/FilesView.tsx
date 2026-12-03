@@ -721,7 +721,7 @@ export function FilesView({ connection }: { connection: Connection }) {
                         : "Done"
                       : t.state === "cancelled"
                         ? "Cancelled"
-                        : `Failed: ${t.error ?? ""}`}
+                        : "Failed"}
               </span>
               {t.state === "running" || t.state === "waiting" ? (
                 <button className="space-panel-refresh" title="Cancel" onClick={() => cancelTransfer(t)}>
@@ -731,6 +731,7 @@ export function FilesView({ connection }: { connection: Connection }) {
               {t.state === "running" && t.total ? (
                 <span className="host-transfer-bar" style={{ width: `${Math.min(100, (t.done / t.total) * 100)}%` }} />
               ) : null}
+              {t.state === "failed" && t.error ? <div className="host-transfer-error">{t.error}</div> : null}
             </div>
           ))}
           {!running && (
