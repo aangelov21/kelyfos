@@ -40,10 +40,10 @@ pub enum ShellKind {
 }
 
 pub fn detect(shell_path: &str) -> ShellKind {
-    let name = std::path::Path::new(shell_path)
-        .file_name()
-        .map(|n| n.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
+    // Split on both separators rather than with Path, which on unix keeps a
+    // Windows path whole: the same answer everywhere, so the macOS test run
+    // covers the Windows names too.
+    let name = shell_path.rsplit(['/', '\\']).next().unwrap_or_default().to_lowercase();
     match name.as_str() {
         "zsh" => ShellKind::Zsh,
         "bash" | "sh" => ShellKind::Bash,
