@@ -30,6 +30,15 @@ interface TerminalsState {
    */
   cwds: Record<string, string>;
   setCwd: (terminalId: string, cwd: string) => void;
+  /**
+   * Where each terminal is now, as its shell reports it at every prompt (OSC 7)
+   * or, for a shell that does not, as its process says. Drives the unnamed
+   * spaces that follow their terminal (lib/followSpaces.ts).
+   */
+  liveCwds: Record<string, string>;
+  /** Terminals whose shell reports its directory itself. */
+  reported: Set<string>;
+  setLiveCwd: (terminalId: string, cwd: string, fromShell: boolean) => void;
   load: (workspaceId: string) => Promise<void>;
   save: (t: TerminalDef) => Promise<TerminalDef>;
   remove: (t: TerminalDef) => Promise<void>;
@@ -71,6 +80,15 @@ export const useTerminalsStore = create<TerminalsState>((set, get) => ({
 
   setCwd: (terminalId, cwd) =>
     set({ cwds: { ...get().cwds, [terminalId]: cwd } }),
+
+  liveCwds: {},
+  reported: new Set(),
+  setLiveCwd: (terminalId, cwd, fromShell) => {
+    const { liveCwds, reported } = get();
+    if (fromShell && !reported.has(terminalId)) reported.add(terminalId);
+    if (liveCwds[terminalId] === cwd) return;
+    set({ liveCwds: { ...liveCwds, [terminalId]: cwd } });
+  },
 
   load: async (workspaceId) => {
     const list = await ipc.terminalsList(workspaceId);

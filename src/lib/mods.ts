@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { ipc } from "./ipc";
-import { agentRows, isSpace } from "./spaces";
+import { agentRows, isSpace, spaceName } from "./spaces";
 import type { ModInfo } from "./types";
 import { useAgentMessagesStore } from "../stores/agentMessages";
 import { useAgentsStore } from "../stores/agents";
@@ -227,7 +227,7 @@ function handleCall(r: Running, msg: { id: number; op: string; args: Record<stri
         useWorkspacesStore
           .getState()
           .workspaces.filter(isSpace)
-          .map((w) => ({ id: w.id, name: w.name, folder: w.folder }))
+          .map((w) => ({ id: w.id, name: spaceName(w), folder: w.folder }))
       );
     default:
       return reply(false, undefined, `Unknown call "${op}".`);
@@ -306,7 +306,7 @@ function watch() {
     if (s.activeId === active) return;
     active = s.activeId;
     const w = s.workspaces.find((x) => x.id === active);
-    if (w && isSpace(w)) emit("space:open", { id: w.id, name: w.name });
+    if (w && isSpace(w)) emit("space:open", { id: w.id, name: spaceName(w) });
   });
 }
 

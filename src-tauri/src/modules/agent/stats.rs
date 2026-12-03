@@ -676,6 +676,33 @@ pub async fn git_branch(cwd: String) -> Option<String> {
     crate::modules::blocking(move || git_branch_now(cwd)).await.flatten()
 }
 
+/// The top folder of the repository a directory sits in, as the system
+/// writes paths (git answers with forward slashes on Windows too). Used to
+/// name a space after its repository, as Herdr does, rather than after
+/// whichever subfolder its terminal is in.
+#[tauri::command]
+pub async fn git_repo_root(cwd: String) -> Option<String> {
+    crate::modules::blocking(move || git_repo_root_now(cwd)).await.flatten()
+}
+
+fn git_repo_root_now(cwd: String) -> Option<String> {
+    if !PathBuf::from(&cwd).is_dir() {
+        return None;
+    }
+    let out = crate::modules::process::command("git")
+        .args(["-C", &cwd, "rev-parse", "--show-toplevel"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if root.is_empty() {
+        return None;
+    }
+    Some(if cfg!(windows) { root.replace('/', "\\") } else { root })
+}
+
 fn git_branch_now(cwd: String) -> Option<String> {
     let dir = PathBuf::from(&cwd);
     if !dir.is_dir() {

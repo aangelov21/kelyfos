@@ -12,10 +12,11 @@ import { noAutoAssist } from "../../lib/inputProps";
 import type { Connection, Snippet, Team, Workspace } from "../../lib/types";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { aggregateStatus } from "../../lib/agentStatus";
-import { pickFolderAsSpace } from "../../lib/newSpace";
+import { newSpaceHere, pickFolderAsSpace } from "../../lib/newSpace";
 import {
   agentRows,
   isSpace,
+  spaceName,
   pinnedFirst,
   shortAgo,
   spaceColor,
@@ -296,7 +297,6 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const [editWorkspace, setEditWorkspace] = useState<Workspace | null>(null);
-  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [editConnection, setEditConnection] = useState<Connection | null>(null);
   const [creatingConnection, setCreatingConnection] = useState(false);
   const [importingConfig, setImportingConfig] = useState(false);
@@ -328,7 +328,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       .filter(isSpace)
       .filter(
         (w) =>
-          w.name.toLowerCase().includes(q) ||
+          spaceName(w).toLowerCase().includes(q) ||
           w.folder.toLowerCase().includes(q) ||
           w.tags.some((t) => t.toLowerCase().includes(q))
       )
@@ -420,7 +420,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
   const exportWorkspace = async (w: Workspace) => {
     const json = await ipc.workspaceExport(w.id);
     const path = await saveFileDialog({
-      defaultPath: `${w.name.toLowerCase().replace(/\s+/g, "-")}.workspace.json`,
+      defaultPath: `${spaceName(w).toLowerCase().replace(/\s+/g, "-")}.workspace.json`,
       filters: [{ name: "Space", extensions: ["json"] }],
     });
     if (path) await writeTextFile(path, json);
@@ -447,7 +447,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           onClick: () =>
             setConfirming({
               title: "Delete space",
-              message: `Delete space "${w.name}"?`,
+              message: `Delete space "${spaceName(w)}"?`,
               detail: byWorkspace[w.id]?.length
                 ? `Its ${byWorkspace[w.id].length} terminal(s) and its variables are deleted too.`
                 : "Its variables are deleted too.",
@@ -686,7 +686,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
           <button title="Open a folder as a space" onClick={openFolder}>
             <FolderIcon />
           </button>
-          <button title="New space" onClick={() => setCreatingWorkspace(true)}>＋</button>
+          <button title="New space: a terminal where you were, named after its folder" onClick={() => newSpaceHere().catch(() => {})}>＋</button>
         </span>
       </div>
       {orderedSpaces.map((w) => {
@@ -710,9 +710,9 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               className="host-avatar"
               style={{ "--host-color": spaceColor(w, tagColors) } as React.CSSProperties}
             >
-              {w.name.trim().charAt(0).toUpperCase() || "?"}
+              {spaceName(w).charAt(0).toUpperCase()}
             </span>
-            <span className="item-name">{w.name}</span>
+            <span className="item-name">{spaceName(w)}</span>
             {pinnedSpaces.includes(w.id) && <PinIcon />}
             {branches[w.id] && <span className="space-branch">{branches[w.id]}</span>}
             {/* Only a space with terminals open has a state worth a dot. */}
@@ -878,14 +878,8 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
       {confirming && (
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
       )}
-      {(creatingWorkspace || editWorkspace) && (
-        <WorkspaceDialog
-          workspace={editWorkspace}
-          onClose={() => {
-            setCreatingWorkspace(false);
-            setEditWorkspace(null);
-          }}
-        />
+      {editWorkspace && (
+        <WorkspaceDialog workspace={editWorkspace} onClose={() => setEditWorkspace(null)} />
       )}
       {importingConfig && <SshConfigImportDialog onClose={() => setImportingConfig(false)} />}
       {importing && <HostImportDialog source={importing} onClose={() => setImporting(null)} />}
@@ -986,7 +980,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               className={`rail-item${w.id === activeId ? " active" : ""}`}
               onClick={() => openWorkspace(w.id)}
               onContextMenu={(e) => workspaceMenu(e, w)}
-              title={w.tags.length ? `${w.name}\n${w.tags.join(", ")}` : w.name}
+              title={w.tags.length ? `${spaceName(w)}\n${w.tags.join(", ")}` : spaceName(w)}
               // The pill takes the colour of its first tag, which is the only
               // colour a workspace has now; untagged ones fall back to the accent.
               style={
@@ -998,7 +992,7 @@ export function Sidebar({ onOpenQuickSearch, onOpenSettings }: Props) {
               {byWorkspace[w.id]?.length ? (
                 <span className="rail-count">{byWorkspace[w.id].length}</span>
               ) : null}
-              <span className="rail-name">{w.name}</span>
+              <span className="rail-name">{spaceName(w)}</span>
               <span className={`status-dot ${workspaceDot(w)}`} />
             </div>
           ))}

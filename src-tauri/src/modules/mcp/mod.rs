@@ -152,9 +152,22 @@ fn handle(app: &AppHandle, req: Request) -> Response {
                     .iter()
                     .map(|(id, _)| {
                         conn.query_row(
-                            "SELECT t.title, w.name FROM terminals t JOIN workspaces w ON w.id = t.workspace_id WHERE t.id = ?1",
+                            "SELECT t.title, w.name, w.folder FROM terminals t JOIN workspaces w ON w.id = t.workspace_id WHERE t.id = ?1",
                             params![id],
-                            |r| Ok((r.get(0)?, r.get(1)?)),
+                            |r| {
+                                let name: String = r.get(1)?;
+                                let folder: String = r.get(2)?;
+                                // A space without a name goes by its folder, as in the sidebar.
+                                let shown = if name.trim().is_empty() {
+                                    std::path::Path::new(&folder)
+                                        .file_name()
+                                        .map(|n| n.to_string_lossy().into_owned())
+                                        .unwrap_or(folder)
+                                } else {
+                                    name
+                                };
+                                Ok((r.get(0)?, shown))
+                            },
                         )
                         .unwrap_or_default()
                     })

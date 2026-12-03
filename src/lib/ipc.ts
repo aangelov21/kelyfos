@@ -181,6 +181,8 @@ export const ipc = {
   ptyPause: (terminalId: string) => invoke<void>("pty_pause", { terminalId }),
   ptyResume: (terminalId: string) => invoke<void>("pty_resume", { terminalId }),
   /** Working directory of a live terminal, or null if it can't be read. */
+  /** The top folder of the git repository a directory is in, if any. */
+  gitRepoRoot: (cwd: string) => invoke<string | null>("git_repo_root", { cwd }),
   ptyCwd: (terminalId: string) =>
     invoke<string | null>("pty_cwd", { terminalId }),
   shellsList: () => invoke<string[]>("shells_list"),

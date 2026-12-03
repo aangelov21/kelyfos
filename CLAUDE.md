@@ -108,8 +108,13 @@ Two independent signals feed the agent side, both optional:
 - **Shell integration** (`modules/shell_integration`) — OSC 133 marks give exact
   command start/exit. zsh gets a generated `ZDOTDIR` that sources the user's own
   rc files first; bash gets an `--init-file`. **Nothing the user owns is
-  modified.** Any other shell (fish, nushell, Windows shells) runs unmodified
-  with no integration. Bump `SCRIPTS_VERSION` when the generated scripts change.
+  modified.** Every prompt also reports its directory (OSC 7), which XtermView
+  turns into `liveCwds`. PowerShell gets only that report, as an inline
+  `-Command` wrapping the user's own `prompt` (no file, so execution policy is
+  never involved, and no OSC 133, so its status stays with the poller): its `cd`
+  never moves the process's directory, so `pty_cwd` cannot see it. cmd, fish
+  and nushell run unmodified. Bump `SCRIPTS_VERSION` when the generated scripts
+  change.
 - **Claude Code awareness** (`modules/agent`) — presence by process scan (no
   config), plus opt-in hooks. The bridge runs on both platforms over different
   transports: a Unix socket and `claude-hook.sh` on macOS/Linux, a named pipe
@@ -119,7 +124,7 @@ Two independent signals feed the agent side, both optional:
   trust rules from having two versions. Hook payloads are untrusted input:
   parsed, terminal id checked against live sessions, never executed. Windows
   costs ~170 ms per event to PowerShell startup, which is why the consent panel
-  says so; shell integration is still unsupported there.
+  says so; prompt marks (OSC 133) are still unsupported there.
 - **Agents talking to each other** (`modules/mcp`) — `kelyfos --mcp` (branched
   in `main.rs` before Tauri starts) is a stateless stdio MCP server that
   forwards each tool call to the running app over its own pipe/socket, one JSON
@@ -142,7 +147,11 @@ Two independent signals feed the agent side, both optional:
   reaching a tab switches the sidebar's mode with it. Every ssh session opens
   in the single hosts area (`hostsArea()` in `lib/openConnection.ts`), local
   shells in a space (`targetSpace()`), and a space's `folder` is where its
-  local terminals start.
+  local terminals start. A space with an empty `name` follows its first
+  terminal (`lib/followSpaces.ts`): its folder becomes that terminal's git repo
+  root, or directory, and `spaceName()` shows the folder's name, as Herdr does.
+  Always display a space through `spaceName()`, never `w.name`. The sidebar's
+  ＋ makes such a space at once (`newSpaceHere()`), with no dialog.
 - `src/lib/workspaceHandles.ts` — registry letting code outside the FlexLayout
   tree (quick search, Cmd+W) act on a workspace's grid.
 - `src/components/common/Select.tsx` — every dropdown in the app; there are no
