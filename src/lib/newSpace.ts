@@ -1,6 +1,8 @@
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 
 import { folderName, isSpace } from "./spaces";
+import { getWorkspace } from "./workspaceHandles";
+import { useTerminalsStore } from "../stores/terminals";
 import { useWorkspacesStore } from "../stores/workspaces";
 
 /** A folder chosen in the system dialog, or null when it was cancelled. */
@@ -41,6 +43,51 @@ export async function openFolderAsSpace(folder: string) {
     updatedAt: "",
   });
   store.open(saved.id);
+  return saved;
+}
+
+/**
+ * ＋ in Spaces: a new space at once, with no dialog, the way Herdr opens a
+ * workspace. Its terminal starts where you were (where the tab in front of the
+ * space you came from is now, else that space's folder, else home), and the
+ * space has no name: it is called after the folder its terminal is in, and
+ * follows it (lib/followSpaces.ts) until it is given one (Edit…).
+ */
+export async function newSpaceHere() {
+  const ws = useWorkspacesStore.getState();
+  const fromId =
+    [ws.activeId, ws.lastSpaceId].find((id) => {
+      const w = id ? ws.workspaces.find((x) => x.id === id) : undefined;
+      return !!w && isSpace(w);
+    }) ?? null;
+  const from = fromId ? ws.workspaces.find((w) => w.id === fromId) : undefined;
+  const tab = fromId ? (getWorkspace(fromId)?.activeTerminal() ?? null) : null;
+  const terminals = useTerminalsStore.getState();
+  const here = (tab ? terminals.liveCwds[tab] : undefined) || from?.folder || "";
+  const saved = await ws.save({
+    id: "",
+    name: "",
+    description: "",
+    icon: "folder",
+    tags: [],
+    layout: null,
+    kind: "space",
+    folder: here,
+    createdAt: "",
+    updatedAt: "",
+  });
+  const id = crypto.randomUUID();
+  if (here) terminals.setCwd(id, here);
+  await terminals.save({
+    id,
+    workspaceId: saved.id,
+    connectionId: null,
+    title: "Terminal",
+    startupTasks: [],
+    sortOrder: 0,
+    shell: "",
+  });
+  useWorkspacesStore.getState().open(saved.id);
   return saved;
 }
 

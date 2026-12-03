@@ -178,6 +178,7 @@ pub fn run() {
             modules::known_hosts::known_hosts_remove,
             modules::known_hosts::known_hosts_find,
             modules::putty::putty_sessions,
+            agent::stats::git_repo_root,
             modules::remote_files::remote_files_open,
             modules::remote_files::remote_files_list,
             modules::remote_files::remote_files_mkdir,

@@ -21,6 +21,7 @@ import { getDraggedPreset, isPresetDrag } from "../../lib/dragPreset";
 import { ipc } from "../../lib/ipc";
 import { terminalFromPreset } from "../../lib/openPreset";
 import { registerWorkspace } from "../../lib/workspaceHandles";
+import { spaceName } from "../../lib/spaces";
 import type { Connection, TerminalDef, Workspace } from "../../lib/types";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
@@ -219,7 +220,12 @@ export function WorkspaceView({ workspace, visible }: Props) {
     pendingTabsetRef.current = tabsetId ?? null;
     const id = crypto.randomUUID();
     if (fromTerminalId) {
-      const cwd = await ipc.ptyCwd(fromTerminalId).catch(() => null);
+      // Where the shell says it is first: PowerShell's cd never reaches the
+      // process, so asking the process would open the new tab where the old
+      // one started.
+      const cwd =
+        useTerminalsStore.getState().liveCwds[fromTerminalId] ??
+        (await ipc.ptyCwd(fromTerminalId).catch(() => null));
       if (cwd) setCwd(id, cwd);
     }
     await saveTerminal({
@@ -520,7 +526,7 @@ export function WorkspaceView({ workspace, visible }: Props) {
           onDragLeave={() => setDropTarget(false)}
           onDrop={onEmptyDrop}
         >
-          <h2>{workspace.name}</h2>
+          <h2>{spaceName(workspace)}</h2>
           {isHostsArea ? (
             <>
               <span>No sessions yet. Pick a host, or drag one here.</span>

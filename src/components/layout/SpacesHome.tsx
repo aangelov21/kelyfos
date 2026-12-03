@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 
-import { pickFolderAsSpace } from "../../lib/newSpace";
+import { newSpaceHere, pickFolderAsSpace } from "../../lib/newSpace";
 import { openLocalTerminal } from "../../lib/openConnection";
-import { isSpace, spaceColor } from "../../lib/spaces";
+import { isSpace, spaceColor, spaceName } from "../../lib/spaces";
 import { useBranches } from "../../lib/useBranches";
 import { useSettingsStore } from "../../stores/settings";
 import { useWorkspacesStore } from "../../stores/workspaces";
-import { WorkspaceDialog } from "../dialogs/WorkspaceDialog";
 
 /**
  * The main area in spaces mode while no space is open: the way to start one
@@ -17,7 +16,6 @@ export function SpacesHome() {
   const workspaces = useWorkspacesStore((s) => s.workspaces);
   const openWorkspace = useWorkspacesStore((s) => s.open);
   const tagColors = useSettingsStore((s) => s.tagColors);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
   const spaces = useMemo(
@@ -40,7 +38,7 @@ export function SpacesHome() {
               <strong>Open a folder…</strong>
               <span>A space for the project: its terminals start there, its branch is shown.</span>
             </button>
-            <button className="home-choice" onClick={() => setCreating(true)}>
+            <button className="home-choice" onClick={() => newSpaceHere().catch((e) => setError(String(e)))}>
               <strong>＋ Empty space</strong>
               <span>Tabs and layouts without a folder.</span>
             </button>
@@ -55,7 +53,7 @@ export function SpacesHome() {
               <button className="btn primary" onClick={openFolder}>
                 Open a folder…
               </button>
-              <button className="btn" onClick={() => setCreating(true)}>
+              <button className="btn" onClick={() => newSpaceHere().catch((e) => setError(String(e)))}>
                 ＋ Empty space
               </button>
             </div>
@@ -65,16 +63,16 @@ export function SpacesHome() {
                   key={w.id}
                   className="home-host"
                   onClick={() => openWorkspace(w.id)}
-                  title={[w.name, w.folder, branches[w.id]].filter(Boolean).join("\n")}
+                  title={[spaceName(w), w.folder, branches[w.id]].filter(Boolean).join("\n")}
                 >
                   <span
                     className="host-avatar"
                     style={{ "--host-color": spaceColor(w, tagColors) } as React.CSSProperties}
                   >
-                    {w.name.trim().charAt(0).toUpperCase() || "?"}
+                    {spaceName(w).charAt(0).toUpperCase()}
                   </span>
                   <span className="host-text">
-                    <span className="item-name">{w.name}</span>
+                    <span className="item-name">{spaceName(w)}</span>
                     <span className="host-address">
                       {[branches[w.id], w.folder].filter(Boolean).join(" · ") || "No folder"}
                     </span>
@@ -91,7 +89,6 @@ export function SpacesHome() {
         )}
       </div>
 
-      {creating && <WorkspaceDialog workspace={null} onClose={() => setCreating(false)} />}
     </div>
   );
 }

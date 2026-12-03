@@ -1,14 +1,23 @@
-//! Shell integration: semantic prompt marking (OSC 133).
+//! Shell integration: semantic prompt marking (OSC 133), and the working
+//! directory (OSC 7).
 //!
 //! The shell emits invisible marks around every command — C when one starts, D
 //! with its exit status when it ends. That is an exact signal where polling the
 //! foreground process group could only guess, and it never mistakes a
 //! long-lived TUI (claude, vim, htop) for a command that is still working.
 //!
+//! Every prompt also reports the directory it is in (OSC 7), which is how a
+//! space without a name follows its terminal (lib/followSpaces.ts). A
+//! process's own working directory cannot stand in for it: PowerShell's cd
+//! moves its location and never the process's.
+//!
 //! Nothing the user owns is modified. zsh is pointed at a Kelyfos-owned ZDOTDIR
 //! whose startup files source the user's own first; bash gets an --init-file
-//! that does the same. Any other shell simply runs without integration, and the
-//! terminal behaves exactly as it did before.
+//! that does the same. PowerShell (Windows PowerShell and pwsh) gets only the
+//! directory report, passed inline with -Command after its profile has loaded:
+//! no file, so the execution policy is never involved, and no prompt marks, so
+//! terminal status there stays with the process poller. Any other shell simply
+//! runs without integration, and the terminal behaves exactly as it did before.
 
 pub mod marks;
 
@@ -18,13 +27,15 @@ use portable_pty::CommandBuilder;
 
 /// Bumped whenever the generated scripts change, so an updated app rewrites
 /// them instead of leaving a user on last version's integration.
-const SCRIPTS_VERSION: u32 = 3;
+const SCRIPTS_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ShellKind {
     Zsh,
     Bash,
-    /// fish, nushell, Windows shells: no integration, and no attempt at one.
+    /// The directory report only (see the module comment).
+    PowerShell,
+    /// fish, nushell, cmd: no integration, and no attempt at one.
     Unsupported,
 }
 
@@ -36,6 +47,7 @@ pub fn detect(shell_path: &str) -> ShellKind {
     match name.as_str() {
         "zsh" => ShellKind::Zsh,
         "bash" | "sh" => ShellKind::Bash,
+        "powershell" | "powershell.exe" | "pwsh" | "pwsh.exe" => ShellKind::PowerShell,
         _ => ShellKind::Unsupported,
     }
 }
@@ -75,6 +87,15 @@ fn ensure_scripts() -> Option<PathBuf> {
 /// ZDOTDIR covers every file a login shell reads, while bash cannot combine
 /// `-l` with `--init-file`, so its init file sources the login profile itself.
 pub fn apply(cmd: &mut CommandBuilder, shell_path: &str, enabled: bool) -> bool {
+    if detect(shell_path) == ShellKind::PowerShell {
+        if enabled {
+            // -NoExit keeps the session after the command; the profile has
+            // already run by then, so the prompt being wrapped is the user's.
+            cmd.args(["-NoExit", "-Command", POWERSHELL_PROMPT]);
+        }
+        // No prompt marks from PowerShell: not integrated, as far as status goes.
+        return false;
+    }
     if cfg!(windows) || !enabled {
         if !cfg!(windows) {
             cmd.arg("-l");
@@ -110,7 +131,7 @@ pub fn apply(cmd: &mut CommandBuilder, shell_path: &str, enabled: bool) -> bool 
             cmd.arg(dir.join("bash-init.sh"));
             true
         }
-        ShellKind::Unsupported => unreachable!(),
+        ShellKind::PowerShell | ShellKind::Unsupported => unreachable!(),
     }
 }
 
@@ -167,6 +188,7 @@ if [[ -o interactive ]]; then
       # D carries the status of the command that just finished; A marks the
       # start of the next prompt.
       printf '\033]133;D;%s\007\033]133;A\007' "$__kelyfos_exit"
+      printf '\033]7;file://%s%s\007' "$HOST" "$PWD"
     }
     __kelyfos_preexec() { printf '\033]133;C\007' }
     add-zsh-hook precmd __kelyfos_precmd 2>/dev/null
@@ -190,6 +212,7 @@ __kelyfos_at_prompt=1
 __kelyfos_prompt() {
   local __kelyfos_exit=$?
   printf '\033]133;D;%s\007\033]133;A\007' "$__kelyfos_exit"
+  printf '\033]7;file://%s%s\007' "$HOSTNAME" "$PWD"
   __kelyfos_at_prompt=1
 }
 __kelyfos_preexec() {
@@ -203,6 +226,11 @@ PROMPT_COMMAND="__kelyfos_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 trap '__kelyfos_preexec' DEBUG
 "#;
 
+/// PowerShell's directory report: the user's own prompt function, wrapped
+/// so each prompt first writes OSC 7 for a file-system location. Inline, one
+/// line, no double quotes (it is one argv entry on a Windows command line).
+const POWERSHELL_PROMPT: &str = r"$global:__kelyfosPrompt = $function:prompt; function global:prompt { $l = $executionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { [Console]::Write([char]27 + ']7;file://localhost/' + ($l.ProviderPath -replace '\\', '/') + [char]7) }; & $global:__kelyfosPrompt }";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +241,9 @@ mod tests {
         assert_eq!(detect("/usr/local/bin/bash"), ShellKind::Bash);
         assert_eq!(detect("/opt/homebrew/bin/fish"), ShellKind::Unsupported);
         assert_eq!(detect(""), ShellKind::Unsupported);
+        assert_eq!(detect(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"), ShellKind::PowerShell);
+        assert_eq!(detect("/usr/local/bin/pwsh"), ShellKind::PowerShell);
+        assert_eq!(detect(r"C:\Windows\system32\cmd.exe"), ShellKind::Unsupported);
     }
 
     /// The generated zsh files must source the user's own before doing anything
@@ -231,5 +262,13 @@ mod tests {
         assert!(BASH_INIT.contains("133;D;%s"));
         assert!(ZSHRC.contains("133;C"));
         assert!(BASH_INIT.contains("133;C"));
+    }
+
+    #[test]
+    fn every_prompt_reports_its_directory() {
+        assert!(ZSHRC.contains("]7;file://"));
+        assert!(BASH_INIT.contains("]7;file://"));
+        assert!(POWERSHELL_PROMPT.contains("]7;file://localhost/"));
+        assert!(!POWERSHELL_PROMPT.contains('"'), "one argv entry, no double quotes");
     }
 }

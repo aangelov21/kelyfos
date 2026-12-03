@@ -60,6 +60,10 @@ own pull request.
   Settings → Integrations.
 - **Host tabs** carry their host's first tag as a coloured stripe, so a
   production tab stands out.
+- **Spaces like Herdr**: ＋ makes a space at once, with a terminal where you
+  were; until you name it, it is called after its repository (or folder) and
+  follows its terminal's `cd`. Every prompt reports its directory (OSC 7),
+  PowerShell included.
 - **Import hosts** from PuTTY's saved sessions (Windows) and from a CSV file
   (Termius and most clients export one), previewed before anything is saved;
   passwords in a file are never imported.

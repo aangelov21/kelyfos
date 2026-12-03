@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ipc } from "../../lib/ipc";
+import { spaceName } from "../../lib/spaces";
 import type { DirEntry, GitChange, GitStatus, Workspace } from "../../lib/types";
 import { useTerminalsStore } from "../../stores/terminals";
 import { useWorkspacesStore } from "../../stores/workspaces";
@@ -37,7 +38,7 @@ const STATUS_POLL_MS = 4_000;
  */
 export function SpacePanel({ space, kind, onKind, onClose }: Props) {
   return (
-    <aside className="space-panel" aria-label={`${space.name} panel`}>
+    <aside className="space-panel" aria-label={`${spaceName(space)} panel`}>
       <div className="space-panel-tabs" role="tablist">
         <button role="tab" aria-selected={kind === "changes"} className={kind === "changes" ? "active" : ""} onClick={() => onKind("changes")}>
           Changes

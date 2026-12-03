@@ -23,8 +23,19 @@ export const isSpace = (w: Workspace) => w.kind !== "hosts";
 export function spaceColor(w: Workspace, colors: TagColorMap) {
   if (w.tags.length) return tagColor(w.tags[0], colors);
   let hash = 0;
-  for (const ch of w.name) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  // An unnamed space keeps its colour while its name follows its folder.
+  for (const ch of w.name || w.id) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
   return TAG_COLORS[hash % TAG_COLORS.length].value;
+}
+
+/** A space the user has not named: it follows its terminal (lib/followSpaces). */
+export function isAutoSpace(w: Workspace) {
+  return w.kind !== "hosts" && !w.name.trim();
+}
+
+/** What a space is called: its name, or its folder's, as Herdr does. */
+export function spaceName(w: Workspace) {
+  return w.name.trim() || (w.folder ? folderName(w.folder) : "") || "New space";
 }
 
 /** The last part of a path, for naming a space after the folder it is for. */
@@ -86,7 +97,7 @@ export function agentRows(
       rows.push({
         terminalId: t.id,
         workspaceId: id,
-        place: w.name,
+        place: spaceName(w),
         title: agentTitle(titles[t.id], t.title),
         group:
           status === "ai_waiting" ? "waiting" : status === "ai_running" ? "working" : "idle",

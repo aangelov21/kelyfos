@@ -30,12 +30,15 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
     const picked = await pickFolder();
     if (!picked) return;
     setFolder(picked);
-    // Named after the folder unless the user has already named it.
-    if (!name.trim()) setName(folderName(picked));
+    // A new space is named after the folder unless the user named it; an
+    // existing one keeps whatever it was, including no name (it follows).
+    if (!workspace && !name.trim()) setName(folderName(picked));
   };
 
   const submit = async () => {
-    if (!name.trim()) return;
+    // Only the hosts area needs a name; a space without one follows its
+    // terminal and is called after its folder.
+    if (hostsArea && !name.trim()) return;
     const saved = await save({
       id: workspace?.id ?? "",
       name: name.trim(),
@@ -60,7 +63,7 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
       footer={
         <>
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={submit} disabled={!name.trim()}>
+          <button className="btn primary" onClick={submit} disabled={hostsArea && !name.trim()}>
             Save
           </button>
         </>
@@ -89,11 +92,12 @@ export function WorkspaceDialog({ workspace, onClose }: Props) {
         </div>
       )}
       <div className="form-row">
-        <label htmlFor="space-name">Name *</label>
+        <label htmlFor="space-name">{hostsArea ? "Name *" : "Name"}</label>
         <input
           {...noAutoAssist}
           id="space-name"
           value={name}
+          placeholder={hostsArea ? undefined : "Empty: named after its folder, and follows its terminal"}
           onChange={(e) => setName(e.target.value)}
           autoFocus={!!workspace}
         />

@@ -17,6 +17,7 @@ import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
 import { useSettingsStore } from "../../stores/settings";
 import { takeRunOnce, useTerminalsStore } from "../../stores/terminals";
+import { pathFromOsc7 } from "../../lib/followSpaces";
 import { broadcastTargets } from "../../stores/broadcast";
 import { useWorkspacesStore } from "../../stores/workspaces";
 import type { TerminalStatus } from "../../lib/types";
@@ -431,6 +432,12 @@ export function XtermView({ terminalId, connectionId, workspaceId, shell }: Prop
     });
     term.onTitleChange((title) => {
       useAgentsStore.getState().setTitleHint(terminalId, title);
+    });
+    // The shell says where it is at every prompt (OSC 7, shell_integration).
+    term.parser.registerOscHandler(7, (data) => {
+      const path = pathFromOsc7(data);
+      if (path) useTerminalsStore.getState().setLiveCwd(terminalId, path, true);
+      return true;
     });
     term.onResize(({ cols, rows }) => {
       ipc.ptyResize(terminalId, cols, rows).catch(() => {});

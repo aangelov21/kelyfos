@@ -13,6 +13,7 @@ import { useHostFilesStore } from "./stores/hostFiles";
 import { ModToasts } from "./components/dialogs/ModsSettings";
 import { useModsStore } from "./lib/mods";
 import { startSync } from "./lib/sync";
+import { startFollowingSpaces } from "./lib/followSpaces";
 import { BroadcastBar } from "./components/layout/BroadcastBar";
 import { WorkspaceView } from "./components/layout/WorkspaceView";
 import { SettingsDialog, type SectionId } from "./components/dialogs/SettingsDialog";
@@ -163,6 +164,7 @@ function App() {
         void useModsStore.getState().reload();
         // Off unless a sync folder is set; see lib/sync.
         startSync();
+        startFollowingSpaces();
       } catch (e) {
         console.error("boot failed:", e);
       }

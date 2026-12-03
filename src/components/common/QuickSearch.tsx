@@ -7,6 +7,7 @@ import { openPresetTerminal } from "../../lib/openPreset";
 import { hostsLabel, runOnTargets, sendSnippet, targetHosts } from "../../lib/snippets";
 import { useSnippetsStore } from "../../stores/snippets";
 import { useModsStore } from "../../lib/mods";
+import { spaceName } from "../../lib/spaces";
 import { noAutoAssist } from "../../lib/inputProps";
 import { useAgentsStore } from "../../stores/agents";
 import { useConnectionsStore } from "../../stores/connections";
@@ -115,7 +116,7 @@ export function QuickSearch({ onClose }: Props) {
     out.push(...workspaces.filter((w) => w.kind !== "hosts").map((w) => ({
       key: `w:${w.id}`,
       group: "Spaces",
-      label: w.name,
+      label: spaceName(w),
       sub:
         w.id === activeId
           ? "Active"
